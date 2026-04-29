@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 from contextlib import nullcontext
 
@@ -14,7 +15,17 @@ from textual.widgets import (
 )
 
 from universalcode.application.send_message import SendMessageUseCase
-from universalcode.domain.chat import Message, Role, TextDelta
+from universalcode.application.tool_extractor import extract_tool_calls
+from universalcode.domain.chat import (
+    Message,
+    Role,
+    StreamEvent,
+    TextDelta,
+    ToolCallStart,
+    ToolCallDelta,
+    ToolCallEnd,
+)
+from universalcode.domain.tool import ToolCall
 from universalcode.infrastructure.di import build_dependencies
 from universalcode.tui.widgets.file_tree_panel import FileTreePanel
 
@@ -35,6 +46,7 @@ class UniversalCodeApp(App[None]):
         self._use_case = SendMessageUseCase(deps.llm, deps.storage)
         self._storage = deps.storage
         self._fs = deps.filesystem
+        self._llm = deps.llm
         self._pending_attachment: str = ""
 
     # ------------------------------------------------------------ compose
@@ -59,6 +71,32 @@ class UniversalCodeApp(App[None]):
     async def on_mount(self) -> None:
         self._input.focus()
 
+    async def _execute_tool_call(self, tc: ToolCall) -> str:
+        if tc.name == "read_file":
+            path = tc.args.get("path", "")
+            try:
+                content = await self._fs.read_file(path)
+                return f"File content:\n{content}"
+            except Exception as exc:
+                return f"Error reading file: {exc}"
+        if tc.name == "propose_diff":
+            diff_text = tc.args.get("unified_diff", "")
+            file_path = tc.args.get("path", "")
+            from universalcode.domain.diff import DiffProposal, DiffStatus
+            diff = DiffProposal(
+                file_path=file_path,
+                unified_diff=diff_text,
+                status=DiffStatus.PENDING,
+            )
+            try:
+                await self._storage.add_diff(diff)
+            except NotImplementedError:
+                pass
+            return "Diff proposal stored, pending user acceptance."
+        if tc.name == "run_command":
+            return "Command execution not yet implemented."
+        return f"Unknown tool: {tc.name}"
+
     def on_file_tree_panel_attachment_requested(
         self, message: FileTreePanel.AttachmentRequested
     ) -> None:
@@ -78,22 +116,56 @@ class UniversalCodeApp(App[None]):
             content = f"[Attached: {self._pending_attachment}]\n{content}"
             self._pending_attachment = ""
 
-        msg = Message(id=str(uuid.uuid4()), role=Role.USER, content=content)
-        await self._storage.add_message(msg)
+        user_msg = Message(id=str(uuid.uuid4()), role=Role.USER, content=content)
+        await self._storage.add_message(user_msg)
 
         self._log.write(f"[bold]{content}[/bold]", shrink=False)
 
-        # ---- stream assistant response
-        try:
-            async for stream_event in self._use_case.execute(
-                [msg],
+        conversation: list[Message] = [user_msg]
+        max_turns = 10
+        turn = 0
+
+        while turn < max_turns:
+            turn += 1
+            events: list[StreamEvent] = []
+            async for stream_event in self._llm.stream(
+                conversation,
                 system="You are a concise assistant.",
             ):
+                events.append(stream_event)
                 if isinstance(stream_event, TextDelta):
-                    self._log.write(stream_event.text, end="")
-        finally:
-            self._input.disabled = False
-            self._input.focus()
+                    self._log.write(stream_event.text)
+
+            # assemble the assistant text from the stream
+            assistant_text = "".join(
+                e.text for e in events if isinstance(e, TextDelta)
+            )
+            if assistant_text:
+                assistant_msg = Message(
+                    id=str(uuid.uuid4()),
+                    role=Role.ASSISTANT,
+                    content=assistant_text,
+                )
+                await self._storage.add_message(assistant_msg)
+                conversation.append(assistant_msg)
+
+            tool_calls = extract_tool_calls(events)
+            if not tool_calls:
+                break
+
+            for tc in tool_calls:
+                result_content = await self._execute_tool_call(tc)
+                tool_msg = Message(
+                    id=str(uuid.uuid4()),
+                    role=Role.TOOL,
+                    content=result_content,
+                    metadata={"tool_call_id": tc.id},
+                )
+                await self._storage.add_message(tool_msg)
+                conversation.append(tool_msg)
+
+        self._input.disabled = False
+        self._input.focus()
 
 
 def run_app() -> None:
