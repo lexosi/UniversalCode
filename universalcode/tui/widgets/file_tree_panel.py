@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from textual.containers import Vertical
+from textual.message import Message
+from textual.widgets import Static, Tree
+from textual.widgets.tree import TreeNode
+
+from universalcode.ports.filesystem_port import FileSystemPort
+
+
+class FileTreePanel(Vertical):
+    """File tree widget with “attach to next message” via keybinding ``a``."""
+
+    BINDINGS = [
+        ("a", "attach_file", "Attach"),
+    ]
+
+    class AttachmentRequested(Message):
+        """Fired when the user requests attaching a file."""
+
+        def __init__(self, path: str) -> None:
+            self.path = path
+            super().__init__()
+
+    def __init__(self, filesystem: FileSystemPort) -> None:
+        super().__init__()
+        self._fs = filesystem
+
+    def compose(self) -> ...:
+        from textual.widgets import Static, Tree
+        yield Static("[bold]Files[/]", classes="pane-title")
+        yield Tree("Project")
+
+    async def on_mount(self) -> None:
+        tree = self.query_one(Tree)
+        await self._populate_full(tree, tree.root)
+
+    async def _populate_full(self, tree: Tree, parent: TreeNode) -> None:
+        path: str = str(parent.data) if parent.data is not None else "."
+        try:
+            nodes = await self._fs.list_directory(path)
+        except Exception:
+            return
+
+        for child_node in nodes:
+            child = parent.add(
+                child_node.name,
+                data=child_node.relative_path,
+                allow_expand=True,
+            )
+            if child_node.is_dir:
+                await self._populate_full(tree, child)
+
+    def action_attach_file(self) -> None:
+        tree = self.query_one(Tree)
+        node = tree.get_node_at(tree.cursor_line)
+        if node is not None and node.data is not None:
+            self.post_message(self.AttachmentRequested(str(node.data)))

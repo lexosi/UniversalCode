@@ -2,6 +2,17 @@ Screen {
     layout: vertical;
 }
 
+Horizontal {
+    height: 100%;
+}
+
+/* left pane: file tree */
+FileTreePanel {
+    width: 20;
+    border: solid $panel;
+}
+
+/* right pane: chat */
 #main-area {
     height: 100%;
 }
