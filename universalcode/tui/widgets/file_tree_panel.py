@@ -15,8 +15,6 @@ class FileTreePanel(Vertical):
         ("a", "attach_file", "Attach"),
     ]
 
-    can_focus = True
-
     class AttachmentRequested(Message):
         """Fired when the user requests attaching a file."""
 
@@ -28,6 +26,11 @@ class FileTreePanel(Vertical):
         super().__init__()
         self._fs = filesystem
 
+    def focus(self, scroll_visible: bool = True):
+        """Delegate focus to the inner Tree so key navigation works."""
+        self.query_one(Tree).focus(scroll_visible)
+        return self
+
     def compose(self) -> ...:
         from textual.widgets import Static, Tree
         yield Static("[bold]Files[/]", classes="pane-title")
@@ -36,6 +39,7 @@ class FileTreePanel(Vertical):
     async def on_mount(self) -> None:
         tree = self.query_one(Tree)
         await self._populate_full(tree, tree.root)
+        tree.root.expand()
 
     async def _populate_full(self, tree: Tree, parent: TreeNode) -> None:
         path: str = str(parent.data) if parent.data is not None else "."
