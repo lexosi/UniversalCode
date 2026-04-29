@@ -15,6 +15,8 @@ class FileTreePanel(Vertical):
         ("a", "attach_file", "Attach"),
     ]
 
+    can_focus = True
+
     class AttachmentRequested(Message):
         """Fired when the user requests attaching a file."""
 

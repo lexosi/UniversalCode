@@ -77,8 +77,9 @@ async def test_attach_emits_message_for_file_node() -> None:
         tree = app.query_one(Tree)
         await pilot.pause()
 
-        # Focus the tree and select the first file node ("readme.md")
-        tree.focus()
+        # Focus the tree panel and select the first file node ("readme.md")
+        panel = app.query_one(FileTreePanel)
+        panel.focus()
         # Navigate to the first child node
         await pilot.press("down")
 
