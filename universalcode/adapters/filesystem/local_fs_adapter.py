@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from unidiff import PatchSet
-
 from universalcode.domain.file_tree import FileNode
 from universalcode.ports.filesystem_port import FileSystemPort
 
@@ -70,44 +68,71 @@ class LocalFileSystemAdapter(FileSystemPort):
 
     @staticmethod
     def _apply_unified_diff(original_text: str, unified_diff: str) -> str:
-        patch = PatchSet.from_string(unified_diff)
-        if not patch:
-            return original_text
-
-        # For v0.1 we assume a single file patch; for safety iterate over set
-        patched_file = patch[0]
-
-        original_lines = original_text.splitlines()
+        """Apply a unified diff to *original_text* using a thin custom parser."""
+        diff_lines = unified_diff.splitlines(keepends=False)
+        original_lines = original_text.splitlines(keepends=False)
         had_eol = original_text.endswith("\n")
         new_lines: list[str] = []
-        pos = 0
-        total = len(original_lines)
 
-        for hunk in patched_file.hunks:
-            start = hunk.source_start  # 0 for additions before any line
-            # emit lines before this hunk
-            while pos < start - 1:   # start is 1‑based
-                new_lines.append(original_lines[pos])
-                pos += 1
+        orig_idx = 0
+        total_orig = len(original_lines)
 
-            for line in hunk:
-                if line.is_context:
-                    if pos >= total or original_lines[pos] != line.value:
-                        raise ValueError(f"Context mismatch at line {pos+1}")
-                    new_lines.append(original_lines[pos])
-                    pos += 1
-                elif line.is_removed:
-                    if pos >= total or original_lines[pos] != line.value:
-                        raise ValueError(f"Remove mismatch at line {pos+1}")
-                    pos += 1
-                elif line.is_added:
-                    new_lines.append(line.value)
-                # else: skip other types (no‑newline markers, etc.)
+        i = 0
+        diff_len = len(diff_lines)
 
-        # emit remaining original lines
-        while pos < total:
-            new_lines.append(original_lines[pos])
-            pos += 1
+        # Skip header lines (--- and +++)
+        while i < diff_len and (diff_lines[i].startswith("---") or diff_lines[i].startswith("+++")):
+            i += 1
+
+        while i < diff_len:
+            line = diff_lines[i]
+            if line.startswith("@@"):
+                # Parse "@@ -start,len +start,len @@"
+                parts = line.split(" ")
+                # parts[0] = '@@', parts[1] = '-start,len', parts[2] = '+start,len', parts[3] = '@@'
+                left_field = parts[1]  # e.g., '-1,2'
+                left_field = left_field[1:]
+                if "," in left_field:
+                    start = int(left_field.split(",")[0])
+                else:
+                    start = int(left_field)
+
+                # Copy lines before the hunk
+                while orig_idx < start - 1:
+                    if orig_idx < total_orig:
+                        new_lines.append(original_lines[orig_idx])
+                        orig_idx += 1
+                    else:
+                        raise ValueError("Original text too short before hunk")
+
+                i += 1
+                # Process hunk lines until the next @@ or end of diff
+                while i < diff_len:
+                    h_line = diff_lines[i]
+                    if h_line.startswith("@@"):
+                        break
+                    if h_line.startswith(" "):
+                        ctx = h_line[1:]
+                        if orig_idx >= total_orig or original_lines[orig_idx] != ctx:
+                            raise ValueError(f"Context mismatch at line {orig_idx+1}")
+                        new_lines.append(original_lines[orig_idx])
+                        orig_idx += 1
+                    elif h_line.startswith("-"):
+                        rm = h_line[1:]
+                        if orig_idx >= total_orig or original_lines[orig_idx] != rm:
+                            raise ValueError(f"Remove mismatch at line {orig_idx+1}")
+                        orig_idx += 1
+                    elif h_line.startswith("+"):
+                        new_lines.append(h_line[1:])
+                    # Ignore other lines (e.g. "\ No newline...")
+                    i += 1
+            else:
+                i += 1
+
+        # Append remaining original lines after last hunk
+        while orig_idx < total_orig:
+            new_lines.append(original_lines[orig_idx])
+            orig_idx += 1
 
         result = "\n".join(new_lines)
         if had_eol:
