@@ -93,5 +93,5 @@ async def test_streaming_tokens_appear_in_chat() -> None:
         await pilot.pause()
 
         log = app.query_one(RichLog)
-        ui_text = " ".join(line.plain for line in log.lines)
+        ui_text = " ".join(str(line) for line in log.lines)
         assert "Hello world" in ui_text
