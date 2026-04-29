@@ -93,6 +93,8 @@ class ClaudeAdapter(LLMPort):
                     if not line:
                         continue
 
+                    line = line.rstrip("\r\n")
+
                     if line.startswith("event: "):
                         event_type = line[7:].strip()
                         if event_type == "ping":
@@ -102,7 +104,11 @@ class ClaudeAdapter(LLMPort):
                     if not line.startswith("data: "):
                         continue
 
-                    payload: dict = json.loads(line[6:])
+                    payload_str = line[6:]
+                    try:
+                        payload: dict = json.loads(payload_str)
+                    except json.JSONDecodeError:
+                        continue
 
                     # ---- content block start
                     if event_type == "content_block_start":
