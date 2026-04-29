@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from contextlib import nullcontext
@@ -27,6 +28,7 @@ from universalcode.domain.chat import (
 )
 from universalcode.domain.tool import Tool, ToolCall
 from universalcode.infrastructure.di import build_dependencies
+from universalcode.tui.widgets.diff_view import DiffViewModal
 from universalcode.tui.widgets.file_tree_panel import FileTreePanel
 
 
@@ -125,17 +127,34 @@ class UniversalCodeApp(App[None]):
         if tc.name == "propose_diff":
             diff_text = tc.args.get("unified_diff", "")
             file_path = tc.args.get("path", "")
-            from universalcode.domain.diff import DiffProposal, DiffStatus
-            diff = DiffProposal(
-                file_path=file_path,
-                unified_diff=diff_text,
-                status=DiffStatus.PENDING,
-            )
-            try:
-                await self._storage.add_diff(diff)
-            except NotImplementedError:
-                pass
-            return "Diff proposal stored, pending user acceptance."
+            modal = DiffViewModal(self._fs, file_path, diff_text)
+            self.push_screen(modal)
+            accepted = await modal.decision_future
+            if accepted:
+                await self._fs.apply_diff(file_path, diff_text)
+                try:
+                    from universalcode.domain.diff import DiffProposal, DiffStatus
+                    diff_rec = DiffProposal(
+                        file_path=file_path,
+                        unified_diff=diff_text,
+                        status=DiffStatus.APPLIED,
+                    )
+                    await self._storage.add_diff(diff_rec)
+                except NotImplementedError:
+                    pass
+                return "Diff applied."
+            else:
+                try:
+                    from universalcode.domain.diff import DiffProposal, DiffStatus
+                    diff_rec = DiffProposal(
+                        file_path=file_path,
+                        unified_diff=diff_text,
+                        status=DiffStatus.REJECTED,
+                    )
+                    await self._storage.add_diff(diff_rec)
+                except NotImplementedError:
+                    pass
+                return "Diff rejected by user."
         if tc.name == "run_command":
             return "Command execution not yet implemented."
         return f"Unknown tool: {tc.name}"
