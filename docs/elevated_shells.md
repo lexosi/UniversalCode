@@ -14,15 +14,15 @@ sequenceDiagram
     participant PTY as ConPTY (winpty)
 
     TUI->>Listener: bind 127.0.0.1:random_port
-    TUI->>TUI: generate random 32‑byte token and write to file in %APPDATA%\UniversalCode\ with inherited DACL
-    TUI->>UAC: ShellExecuteW(verb="runas", elevated_shell_host.py, --port <port> --pid <tui-pid> --token-file <path>
+    TUI->>TUI: generate token (secrets.token_urlsafe(32)) and write to file in %APPDATA%\UniversalCode\ with inherited DACL
+    TUI->>UAC: ShellExecuteW(verb="runas", elevated_shell_host.py, --port <port> --pid <tui-pid> --token-file <path>)
     UAC-->>Helper: launch (elevated)
     Helper->>Helper: read token from file, delete file immediately
     Helper->>Helper: DuplicateHandle(parent pid) → start watchdog thread (WaitForSingleObject)
     Helper->>PTY: spawn shell (cmd.exe / powershell.exe)
     Helper->>Listener: connect TCP 127.0.0.1:<port>
     Listener->>Helper: accept connection
-    Helper->>Listener: send token line (ASCII + \n)
+    Helper->>Listener: send token (token_urlsafe(32) string + \n)
     Listener->>Listener: verify token within 4 s timeout; close on mismatch
     Listener->>TUI: handshake ok → start proxy loop
     loop data exchange
@@ -44,6 +44,10 @@ sequenceDiagram
         Helper->>Helper: watchdog sees parent exit → graceful shutdown
     end
 ```
+
+## Token format
+
+The token transmitted on the wire is the output of `secrets.token_urlsafe(32)` — a URL‑safe base64 string of approximately 43 characters, terminated by `\n`.  The TUI generates it once per helper launch, writes it to the token file, reads back the same string from the helper for verification.
 
 ## Framing protocol
 
