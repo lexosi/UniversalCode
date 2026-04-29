@@ -12,7 +12,7 @@ from universalcode.ports.secrets_port import SecretsPort
 
 
 class DeepSeekAdapter(LLMPort):
-    """DeepSeek V4 adapter (non‑streaming for v0.1 step 7)."""
+    """DeepSeek V4 adapter with SSE streaming and full thinking-mode support."""
 
     BASE_URL: str = "https://api.deepseek.com/v1/chat/completions"
     MODEL: str = "deepseek-v4-pro"
@@ -39,10 +39,7 @@ class DeepSeekAdapter(LLMPort):
         thinking: bool = False,
         reasoning_effort: str | None = None,
     ) -> AsyncIterator[StreamEvent]:
-        """Return the full assistant answer in a single TextDelta, then Done.
-
-        thinking and reasoning_effort are ignored in this version (step 7).
-        """
+        """Stream tokens as SSE, emitting TextDelta, ReasoningDelta, tool-call events, Done/Error."""
         try:
             api_key = await self._secrets.get_secret("UniversalCode", "deepseek_api_key")
             if api_key is None:
@@ -51,29 +48,76 @@ class DeepSeekAdapter(LLMPort):
 
             body: dict = {
                 "model": self.MODEL,
-                "messages": self._format_messages(messages, system),
-                "stream": False,
+                "messages": self._format_messages(messages, system, thinking=thinking),
+                "stream": True,
             }
             if tools:
                 body["tools"] = self._format_tools(tools)
                 body["tool_choice"] = "auto"
 
+            if thinking:
+                body["thinking"] = {"type": "enabled"}
+                body["reasoning_effort"] = reasoning_effort or "high"
+
             client = await self._ensure_client()
-            resp = await client.post(
+            open_tool_ids: set[str] = set()
+
+            async with client.stream(
+                "POST",
                 self.BASE_URL,
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
                 },
                 json=body,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line or not line.startswith("data: "):
+                        continue
+                    chunk_str = line[6:]  # strip "data: "
+                    if chunk_str.strip() == "[DONE]":
+                        break
+                    chunk = json.loads(chunk_str)
+                    choices = chunk.get("choices", [])
+                    if not choices:
+                        continue
 
-            choice = data["choices"][0]
-            content: str = choice["message"].get("content", "")
-            if content:
-                yield TextDelta(text=content)
+                    delta = choices[0].get("delta", {})
+                    finish = choices[0].get("finish_reason")
+
+                    # content tokens
+                    if "content" in delta and delta["content"]:
+                        yield TextDelta(text=delta["content"])
+
+                    # reasoning tokens (only present when thinking=True)
+                    if "reasoning_content" in delta and delta["reasoning_content"]:
+                        yield ReasoningDelta(text=delta["reasoning_content"])
+
+                    # tool calls
+                    for tc in delta.get("tool_calls", []):
+                        tc_id = str(tc["index"])
+                        if tc_id not in open_tool_ids:
+                            if "id" in tc:
+                                yield ToolCallStart(id=tc["id"], name=tc.get("function", {}).get("name", ""))
+                                open_tool_ids.add(tc["id"])
+                            else:
+                                # sometimes name delivered before id; handle gracefully
+                                fn = tc.get("function", {})
+                                name = fn.get("name")
+                                if name:
+                                    yield ToolCallStart(id=tc_id, name=name)
+                                    open_tool_ids.add(tc_id)
+                        if "function" in tc and "arguments" in tc["function"]:
+                            args = tc["function"]["arguments"]
+                            yield ToolCallDelta(id=tc_id, args_json_chunk=args)
+
+                    # finish reason – close any open tool calls
+                    if finish:
+                        for tc_id in list(open_tool_ids):
+                            yield ToolCallEnd(id=tc_id)
+                        open_tool_ids.clear()
+
             yield Done()
 
         except httpx.HTTPError as exc:
@@ -83,13 +127,18 @@ class DeepSeekAdapter(LLMPort):
     # helpers ---------------------------------------------------------
 
     def _format_messages(
-        self, messages: list[Message], system: str | None
+        self, messages: list[Message], system: str | None, *, thinking: bool = False
     ) -> list[dict]:
         result: list[dict] = []
         if system:
             result.append({"role": "system", "content": system})
         for msg in messages:
-            result.append({"role": msg.role.value, "content": msg.content})
+            d: dict = {"role": msg.role.value, "content": msg.content}
+            if thinking and msg.role.value == "assistant":
+                reasoning = msg.metadata.get("reasoning_content")
+                if reasoning:
+                    d["reasoning_content"] = reasoning
+            result.append(d)
         return result
 
     def _format_tools(self, tools: list[Tool]) -> list[dict]:
