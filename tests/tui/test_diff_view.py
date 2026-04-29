@@ -31,7 +31,7 @@ class _AcceptApp(App[None]):
         self._fs = fs
 
     def compose(self) -> ComposeResult:
-        pass
+        yield from ()
 
     async def on_mount(self) -> None:
         diff = "--- file.txt\n+++ file.txt\n@@ -1 +1 @@\n-line1\n+changed\n"
@@ -59,7 +59,7 @@ class _RejectApp(App[None]):
         self._fs = fs
 
     def compose(self) -> ComposeResult:
-        pass
+        yield from ()
 
     async def on_mount(self) -> None:
         diff = "--- file.txt\n+++ file.txt\n@@ -1 +1 @@\n-line1\n+changed\n"
