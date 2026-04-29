@@ -54,9 +54,12 @@ class _ChatApp(App[None]):
         msg = Message(id="u1", role=Role.USER, content=text)
         self._log.write(f"[bold]{text}[/bold]", shrink=False)
 
+        assistant_text = ""
         async for ev in self._use_case.execute([msg], system="You are helpful."):
             if isinstance(ev, TextDelta):
-                self._log.write(ev.text)
+                assistant_text += ev.text
+        if assistant_text:
+            self._log.write(assistant_text)
 
         self._input.disabled = False
         self._input.focus()
