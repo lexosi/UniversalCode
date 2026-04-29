@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-pytest.importorskip("pywinpty")
+pytest.importorskip("winpty")
 
 from universalcode.adapters.terminal.conpty_adapter import ConPTYAdapter
 

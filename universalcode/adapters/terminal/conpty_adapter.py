@@ -6,10 +6,10 @@ from universalcode.ports.terminal_port import TerminalPort
 
 
 class ConPTYAdapter(TerminalPort):
-    """ConPTY adapter for non‑elevated shells (pywinpty)."""
+    """ConPTY adapter for non‑elevated shells (winpty)."""
 
     def __init__(self) -> None:
-        self._pty: object = None  # pywinpty.PtyProcess (lazy import)
+        self._pty: object = None  # winpty.PtyProcess (lazy import)
         self._loop: asyncio.AbstractEventLoop | None = None
 
     # ───────────────────────────────────── TerminalPort ──────────────────
@@ -18,9 +18,9 @@ class ConPTYAdapter(TerminalPort):
         if shell_type not in ("cmd", "powershell"):
             raise ValueError(f"Unsupported shell: {shell_type}")
 
-        # Lazy import so smoke test can be collected even if pywinpty is missing;
+        # Lazy import so smoke test can be collected even if winpty is missing;
         # the test will use importorskip to avoid runtime failure.
-        from pywinpty import PtyProcess
+        from winpty import PtyProcess
 
         exe = "cmd.exe" if shell_type == "cmd" else "powershell.exe"
 
