@@ -75,13 +75,13 @@ def main() -> None:
     # 1. Authenticate
     expected_token = _apply_token_file(args.token_file)
 
-    # 2. Start ConPTY
-    pty = PtyProcess.spawn([shell_exe], cwd=args.cwd, dimensions=(24, 80))
-    # (We don't need a startup sleep because PtyProcess.spawn handles setup.)
-
-    # 3. Connect to TUI listener and perform token handshake
+    # 2. Connect to TUI listener and perform token handshake
     sock = socket.create_connection(("127.0.0.1", args.port), timeout=4)
     sock.sendall((expected_token + "\n").encode())
+
+    # 3. Start ConPTY (only after successful authentication)
+    pty = PtyProcess.spawn([shell_exe], cwd=args.cwd, dimensions=(24, 80))
+    time.sleep(0.5)  # Give the shell time to initialize
 
     pid_path = _write_pid_file(args.port)
 
@@ -122,18 +122,26 @@ def main() -> None:
             while not stop_event.is_set():
                 data = pty.read(4096)
                 if data:
+                    if isinstance(data, str):
+                        data = data.encode("utf-8")
                     _send_frame(sock, data)
                 else:
                     time.sleep(0.05)
         except Exception:
             pass
+        finally:
+            stop_event.set()
 
     def _socket_to_pty() -> None:
+        MAX_FRAME_SIZE = 1024 * 1024  # 1 MB
         try:
             while not stop_event.is_set():
                 header = _read_exact(sock, 5)
                 frame_type = header[0]
                 length = int.from_bytes(header[1:5], "big")
+                if length > MAX_FRAME_SIZE:
+                    stop_event.set()
+                    return
                 payload = _read_exact(sock, length)
                 if frame_type == 0x01:
                     pty.write(payload.decode("utf-8"))
@@ -146,6 +154,8 @@ def main() -> None:
                     return
         except (ConnectionError, OSError):
             pass
+        finally:
+            stop_event.set()
 
     t_in = threading.Thread(target=_pty_to_socket, daemon=True)
     t_out = threading.Thread(target=_socket_to_pty, daemon=True)
