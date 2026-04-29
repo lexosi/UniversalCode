@@ -11,14 +11,13 @@ from universalcode.domain.chat import (
     Done,
     Error,
     Message,
-    Reason,
+    ReasoningDelta,
     Role,
     StreamEvent,
     TextDelta,
-    ReasoningDelta,
-    ToolCallStart,
     ToolCallDelta,
     ToolCallEnd,
+    ToolCallStart,
 )
 from universalcode.ports.secrets_port import SecretsPort
 

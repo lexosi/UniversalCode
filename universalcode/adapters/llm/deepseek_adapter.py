@@ -5,7 +5,17 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from universalcode.domain.chat import Message, StreamEvent, TextDelta, Done, Error
+from universalcode.domain.chat import (
+    Done,
+    Error,
+    Message,
+    ReasoningDelta,
+    StreamEvent,
+    TextDelta,
+    ToolCallDelta,
+    ToolCallEnd,
+    ToolCallStart,
+)
 from universalcode.domain.tool import Tool
 from universalcode.ports.llm_port import LLMPort
 from universalcode.ports.secrets_port import SecretsPort
