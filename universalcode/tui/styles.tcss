@@ -1,3 +1,10 @@
+/* ----- Theme tokens (consolidated; reference Textual's built-ins) ------- */
+$uc-primary: $primary;
+$uc-surface: $panel;
+$uc-text: $text;
+$uc-focus-border: $accent;
+
+/* ------------------------------------------------------------------ layout */
 Screen {
     layout: vertical;
 }
@@ -6,26 +13,41 @@ Horizontal {
     height: 100%;
 }
 
-/* left pane: file tree */
+/* ----- left pane: file tree (20%) -------------------------------------- */
 FileTreePanel {
-    width: 20;
-    border: solid $panel;
+    width: 20%;
+    border: solid $uc-surface;
 }
 
-/* right pane: chat */
+/* ----- center pane: chat (50%) ----------------------------------------- */
 #main-area {
+    width: 50%;
     height: 100%;
-}
-
-#status {
-    dock: top;
-    height: 1;
-    background: $panel;
-    color: $text;
-    text-style: bold;
+    border: solid $uc-surface;
 }
 
 #msg-input {
     dock: bottom;
     margin: 1;
+}
+
+/* ----- right pane: stacked terminals (30%, split 50/50 vertically) ----- */
+#terminal-column {
+    width: 30%;
+    height: 100%;
+    border: solid $uc-surface;
+}
+
+#terminal-column TerminalPanel {
+    height: 50%;
+    border: solid $uc-surface;
+}
+
+/* ------------------------------------------------------------------ focus */
+/* The pane containing the focused widget gets a coloured border so the
+   user always sees which area is active. */
+FileTreePanel:focus-within,
+#main-area:focus-within,
+#terminal-column:focus-within {
+    border: solid $uc-focus-border;
 }

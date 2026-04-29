@@ -74,7 +74,6 @@ async def test_attach_emits_message_for_file_node() -> None:
     app = _TestApp(fs)
 
     async with app.run_test() as pilot:
-        tree = app.query_one(Tree)
         await pilot.pause()
 
         # Focus the tree panel and select the first file node ("readme.md")

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 import httpx
 import pytest
 
@@ -38,6 +36,12 @@ class _RecordingStorage(StoragePort):
 
     async def get_session(self, session_id: str):
         return None
+
+    async def get_latest_session(self):
+        return None
+
+    async def set_active_session(self, session_id: str) -> None:
+        pass
 
     async def add_message(self, message) -> None:
         pass

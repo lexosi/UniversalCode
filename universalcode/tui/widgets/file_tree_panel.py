@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import Self
+
+from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.message import Message
 from textual.widgets import Static, Tree
@@ -26,13 +29,12 @@ class FileTreePanel(Vertical):
         super().__init__()
         self._fs = filesystem
 
-    def focus(self, scroll_visible: bool = True):
+    def focus(self, scroll_visible: bool = True) -> Self:
         """Delegate focus to the inner Tree so key navigation works."""
         self.query_one(Tree).focus(scroll_visible)
         return self
 
-    def compose(self) -> ...:
-        from textual.widgets import Static, Tree
+    def compose(self) -> ComposeResult:
         yield Static("[bold]Files[/]", classes="pane-title")
         yield Tree("Project")
 
@@ -41,7 +43,9 @@ class FileTreePanel(Vertical):
         await self._populate_full(tree, tree.root)
         tree.root.expand()
 
-    async def _populate_full(self, tree: Tree, parent: TreeNode) -> None:
+    async def _populate_full(
+        self, tree: Tree[str], parent: TreeNode[str]
+    ) -> None:
         path: str = str(parent.data) if parent.data is not None else "."
         try:
             nodes = await self._fs.list_directory(path)

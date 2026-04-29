@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 
 from universalcode.adapters.filesystem.local_fs_adapter import LocalFileSystemAdapter
-from universalcode.adapters.stub_adapters import StubStoragePort
 from universalcode.application.tool_extractor import extract_tool_calls
 from universalcode.domain.chat import Done, ToolCallDelta, ToolCallStart
 from universalcode.domain.diff import DiffProposal, DiffStatus
@@ -21,6 +20,12 @@ class _RecordingStorage(StoragePort):
 
     async def get_session(self, session_id: str):
         return None
+
+    async def get_latest_session(self):
+        return None
+
+    async def set_active_session(self, session_id: str) -> None:
+        pass
 
     async def add_message(self, message) -> None:
         pass

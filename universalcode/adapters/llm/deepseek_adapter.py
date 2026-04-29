@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 
@@ -56,7 +57,7 @@ class DeepSeekAdapter(LLMPort):
                 yield Error(message="DeepSeek API key not configured")
                 return
 
-            body: dict = {
+            body: dict[str, Any] = {
                 "model": self.MODEL,
                 "messages": self._format_messages(messages, system, thinking=thinking),
                 "stream": True,
@@ -138,12 +139,12 @@ class DeepSeekAdapter(LLMPort):
 
     def _format_messages(
         self, messages: list[Message], system: str | None, *, thinking: bool = False
-    ) -> list[dict]:
-        result: list[dict] = []
+    ) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
         if system:
             result.append({"role": "system", "content": system})
         for msg in messages:
-            d: dict = {"role": msg.role.value, "content": msg.content}
+            d: dict[str, Any] = {"role": msg.role.value, "content": msg.content}
             if thinking and msg.role.value == "assistant":
                 reasoning = msg.metadata.get("reasoning_content")
                 if reasoning:
@@ -151,7 +152,7 @@ class DeepSeekAdapter(LLMPort):
             result.append(d)
         return result
 
-    def _format_tools(self, tools: list[Tool]) -> list[dict]:
+    def _format_tools(self, tools: list[Tool]) -> list[dict[str, Any]]:
         return [
             {
                 "type": "function",

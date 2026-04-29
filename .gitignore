@@ -1,0 +1,57 @@
+# Aider
+.aider*
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+
+# Variables de entorno
+.env
+
+# Caché de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Bases de datos SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# Caché de pytest
+.pytest_cache/
+
+# Archivos de log
+*.log
+
+# Archivos de sistema de Windows
+Thumbs.db
+desktop.ini
+
+# Distribución / build
+dist/
+build/
+*.egg-info/
+*.egg
+
+# MyPy
+.mypy_cache/
+
+# Ruff
+.ruff_cache/
+
+# Cobertura de tests
+.coverage
+htmlcov/
+
+# VS Code / Cursor
+.vscode/
+.cursor/
+
+# Claude Code
+.claude/
+
+# Archivos temporales de Windows
+*.tmp
+~$*

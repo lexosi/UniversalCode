@@ -7,7 +7,6 @@ def compute_patched_text(original_text: str, unified_diff: str) -> str:
     """Return the text that results from applying *unified_diff* to *original_text*."""
     diff_lines = unified_diff.splitlines(keepends=False)
     original_lines = original_text.splitlines(keepends=False)
-    had_eol = original_text.endswith("\n")
     new_lines: list[str] = []
 
     orig_idx = 0

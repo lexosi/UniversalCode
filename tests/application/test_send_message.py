@@ -49,6 +49,12 @@ class _RecordingStorage(StoragePort):
     async def get_session(self, session_id: str) -> None:
         return None
 
+    async def get_latest_session(self) -> None:
+        return None
+
+    async def set_active_session(self, session_id: str) -> None:
+        pass
+
     async def get_messages(self, session_id: str) -> list[Message]:
         return []
 

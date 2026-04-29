@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import tomli
 import tomli_w
@@ -79,7 +80,7 @@ _DEFAULT_DANGEROUS_PATTERNS: list[str] = [
 ]
 
 
-def _raw_defaults() -> dict:
+def _raw_defaults() -> dict[str, Any]:
     """Return the default TOML document used when no config file exists."""
     return {
         "app": {"cwd": "F:\\proyectosprog", "theme": "dark"},
@@ -122,16 +123,10 @@ def _write_default(file_path: Path) -> None:
         tomli_w.dump(defaults, fh)
 
 
-def _build_config(data: dict) -> Config:
-    app = data.setdefault("app", {})
-    llm = data.setdefault("llm", {})
-    terminals = data.setdefault("terminals", {})
-    security = data.setdefault("security", {})
-    storage = data.setdefault("storage", {})
-
+def _build_config(data: dict[str, Any]) -> Config:
     raw = _raw_defaults()
 
-    def _val(section: str, key: str) -> object:
+    def _val(section: str, key: str) -> Any:
         return data.get(section, {}).get(key, raw[section][key])
 
     return Config(

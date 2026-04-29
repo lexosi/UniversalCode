@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from universalcode.domain.chat import ToolCallStart, ToolCallDelta, StreamEvent
 from universalcode.domain.tool import ToolCall
@@ -8,7 +9,7 @@ from universalcode.domain.tool import ToolCall
 
 def extract_tool_calls(events: list[StreamEvent]) -> list[ToolCall]:
     """Return parsed tool calls from a list of stream events."""
-    tool_groups: dict[str, dict] = {}
+    tool_groups: dict[str, dict[str, Any]] = {}
     for ev in events:
         if isinstance(ev, ToolCallStart):
             tool_groups[ev.id] = {"name": ev.name, "args_parts": []}

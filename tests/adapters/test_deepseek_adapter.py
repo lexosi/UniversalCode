@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 import httpx
 import pytest
@@ -15,9 +14,6 @@ from universalcode.domain.chat import (
     Role,
     StreamEvent,
     TextDelta,
-    ToolCallDelta,
-    ToolCallEnd,
-    ToolCallStart,
 )
 from universalcode.ports.secrets_port import SecretsPort
 

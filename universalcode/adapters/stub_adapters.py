@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import Literal
 
 from universalcode.domain.chat import Done, Message, Session, StreamEvent
 from universalcode.domain.diff import DiffProposal
@@ -30,7 +30,7 @@ class StubLLMPort(LLMPort):
 
 
 class StubTerminalPort(TerminalPort):
-    async def start(self, shell_type: str, cwd: str) -> None:
+    async def start(self, shell_type: Literal["powershell", "cmd"], cwd: str) -> None:
         pass
 
     async def stop(self) -> None:
@@ -52,6 +52,12 @@ class StubStoragePort(StoragePort):
 
     async def get_session(self, session_id: str) -> Session | None:
         return None
+
+    async def get_latest_session(self) -> Session | None:
+        return None
+
+    async def set_active_session(self, session_id: str) -> None:
+        pass
 
     async def add_message(self, message: Message) -> None:
         pass

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 
@@ -59,7 +60,7 @@ class ClaudeAdapter(LLMPort):
                 yield Error(message="Anthropic API key not configured")
                 return
 
-            body: dict = {
+            body: dict[str, Any] = {
                 "model": self.MODEL,
                 "messages": self._format_messages(messages),
                 "max_tokens": 4096,
@@ -106,7 +107,7 @@ class ClaudeAdapter(LLMPort):
 
                     payload_str = line[6:]
                     try:
-                        payload: dict = json.loads(payload_str)
+                        payload: dict[str, Any] = json.loads(payload_str)
                     except json.JSONDecodeError:
                         continue
 
@@ -114,7 +115,7 @@ class ClaudeAdapter(LLMPort):
                     if event_type == "content_block_start":
                         block = payload.get("content_block", {})
                         if block.get("type") == "tool_use":
-                            tc_id = block.get("id")  # type: ignore[assignment]
+                            tc_id = block.get("id")
                             index = payload.get("index")
                             name = block.get("name", "")
                             if index is not None and tc_id:
@@ -132,16 +133,21 @@ class ClaudeAdapter(LLMPort):
                             yield TextDelta(text=delta.get("text", ""))
                         elif dt == "input_json_delta":
                             idx = payload.get("index")
-                            tc_id = index_to_id.get(idx, "")
-                            yield ToolCallDelta(id=tc_id, args_json_chunk=delta.get("partial_json", ""))
+                            if idx is not None:
+                                tc_id = index_to_id.get(idx, "")
+                                yield ToolCallDelta(
+                                    id=tc_id,
+                                    args_json_chunk=delta.get("partial_json", ""),
+                                )
 
                     # ---- content block stop
                     elif event_type == "content_block_stop":
                         idx = payload.get("index")
-                        tc_id = index_to_id.pop(idx, None)
-                        if tc_id and tc_id in open_tool_ids:
-                            yield ToolCallEnd(id=tc_id)
-                            open_tool_ids.discard(tc_id)
+                        if idx is not None:
+                            tc_id = index_to_id.pop(idx, None)
+                            if tc_id and tc_id in open_tool_ids:
+                                yield ToolCallEnd(id=tc_id)
+                                open_tool_ids.discard(tc_id)
 
                     # ---- message_stop marks end of the message
                     elif event_type == "message_stop":
@@ -156,15 +162,15 @@ class ClaudeAdapter(LLMPort):
 
     # ------------------------------------------------------------------ helpers
 
-    def _format_messages(self, messages: list[Message]) -> list[dict]:
-        result: list[dict] = []
+    def _format_messages(self, messages: list[Message]) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
         for msg in messages:
             if msg.role == Role.SYSTEM:
                 continue  # handled via top-level `system`
             result.append({"role": msg.role.value, "content": msg.content})
         return result
 
-    def _format_tools(self, tools: list[Tool]) -> list[dict]:
+    def _format_tools(self, tools: list[Tool]) -> list[dict[str, Any]]:
         return [
             {
                 "name": t.name,

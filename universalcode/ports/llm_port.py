@@ -11,7 +11,7 @@ class LLMPort(ABC):
     """Interface for streaming responses from an LLM provider."""
 
     @abstractmethod
-    async def stream(
+    def stream(
         self,
         messages: list[Message],
         *,

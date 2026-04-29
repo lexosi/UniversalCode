@@ -20,6 +20,20 @@ class StoragePort(ABC):
     async def get_session(self, session_id: str) -> Session | None:
         ...
 
+    @abstractmethod
+    async def get_latest_session(self) -> Session | None:
+        """Return the most recently created session, or None if storage is empty."""
+        ...
+
+    @abstractmethod
+    async def set_active_session(self, session_id: str) -> None:
+        """Make *session_id* the active session for subsequent inserts.
+
+        Implementations that scope inserts by session (the SQLite adapter
+        does) MUST honour this. Stub adapters may no-op.
+        """
+        ...
+
     # ---- messages -----------------------------------------------------------
 
     @abstractmethod

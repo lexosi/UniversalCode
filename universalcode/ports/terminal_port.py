@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import Literal
 
 
 class TerminalPort(ABC):
     """Interface for an embedded interactive terminal (PowerShell or CMD)."""
 
     @abstractmethod
-    async def start(self, shell_type: str, cwd: str) -> None:
+    async def start(self, shell_type: Literal["powershell", "cmd"], cwd: str) -> None:
         """Spawn the shell process and allocate a pty."""
         ...
 

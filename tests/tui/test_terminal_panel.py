@@ -9,12 +9,13 @@ pytest.importorskip("winpty")
 from textual.app import App, ComposeResult
 from textual.widgets import RichLog
 
+from universalcode.adapters.terminal.conpty_adapter import ConPTYAdapter
 from universalcode.tui.widgets.terminal_panel import TerminalPanel
 
 
 class _TermApp(App[None]):
     def compose(self) -> ComposeResult:
-        yield TerminalPanel(shell="cmd", cwd=".")
+        yield TerminalPanel(terminal=ConPTYAdapter(), shell="cmd", cwd=".")
 
 
 @pytest.mark.asyncio

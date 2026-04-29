@@ -16,3 +16,4 @@ class DiffProposal:
     unified_diff: str
     status: DiffStatus = DiffStatus.PENDING
     proposed_at: str | None = None
+    id: str = ""
