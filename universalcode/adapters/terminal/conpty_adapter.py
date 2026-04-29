@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import asyncio
+
+from pywinpty import PtyProcess
+
+from universalcode.ports.terminal_port import TerminalPort
+
+
+class ConPTYAdapter(TerminalPort):
+    """ConPTY adapter for non‑elevated shells (pywinpty)."""
+
+    def __init__(self) -> None:
+        self._pty: PtyProcess | None = None  # type: ignore[valid-type]
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    # ───────────────────────────────────── TerminalPort ──────────────────
+
+    async def start(self, shell_type: str, cwd: str) -> None:
+        if shell_type not in ("cmd", "powershell"):
+            raise ValueError(f"Unsupported shell: {shell_type}")
+
+        exe = "cmd.exe" if shell_type == "cmd" else "powershell.exe"
+
+        self._loop = asyncio.get_running_loop()
+        self._pty = PtyProcess.spawn(
+            [exe],
+            cwd=cwd,
+            dimensions=(24, 80),
+        )
+
+    async def stop(self) -> None:
+        if self._pty is not None:
+            self._pty.close()
+            self._pty = None
+
+    async def write(self, data: bytes) -> None:
+        if self._pty is not None:
+            self._pty.write(data)
+
+    async def read(self, size: int) -> bytes:
+        if self._pty is None or self._loop is None:
+            return b""
+        # PtyProcess.read() is synchronous and blocks until at least one byte
+        # is available – run it in a thread executor.
+        return await self._loop.run_in_executor(
+            None,
+            self._pty.read,
+            size,
+        )
+
+    async def set_winsize(self, rows: int, cols: int) -> None:
+        if self._pty is not None:
+            self._pty.setwinsize(rows, cols)
