@@ -9,7 +9,7 @@ class ConPTYAdapter(TerminalPort):
     """ConPTY adapter for non‑elevated shells (pywinpty)."""
 
     def __init__(self) -> None:
-        self._pty: "PtyProcess" | None = None  # pywinpty.PtyProcess, lazy imported in start()
+        self._pty: object = None  # pywinpty.PtyProcess (lazy import)
         self._loop: asyncio.AbstractEventLoop | None = None
 
     # ───────────────────────────────────── TerminalPort ──────────────────
