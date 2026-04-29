@@ -29,15 +29,25 @@ class _AcceptApp(App[None]):
     def __init__(self, fs: FileSystemPort) -> None:
         super().__init__()
         self._fs = fs
+        self._pending_diff: str = ""
+        self._pending_file: str = ""
 
     def compose(self) -> ComposeResult:
         yield from ()
 
     async def on_mount(self) -> None:
         diff = "--- file.txt\n+++ file.txt\n@@ -1 +1 @@\n-line1\n+changed\n"
-        modal = DiffViewModal(self._fs, "file.txt", diff)
+        self._pending_file = "file.txt"
+        self._pending_diff = diff
+        modal = DiffViewModal(self._fs, self._pending_file, self._pending_diff)
         self.push_screen(modal)
         self.decision_future = modal.decision_future
+
+    async def on_diff_view_modal_decision_made(
+        self, message: DiffViewModal.DecisionMade
+    ) -> None:
+        if message.accepted:
+            await self._fs.apply_diff(self._pending_file, self._pending_diff)
 
 
 @pytest.mark.asyncio
@@ -57,15 +67,25 @@ class _RejectApp(App[None]):
     def __init__(self, fs: FileSystemPort) -> None:
         super().__init__()
         self._fs = fs
+        self._pending_diff: str = ""
+        self._pending_file: str = ""
 
     def compose(self) -> ComposeResult:
         yield from ()
 
     async def on_mount(self) -> None:
         diff = "--- file.txt\n+++ file.txt\n@@ -1 +1 @@\n-line1\n+changed\n"
-        modal = DiffViewModal(self._fs, "file.txt", diff)
+        self._pending_file = "file.txt"
+        self._pending_diff = diff
+        modal = DiffViewModal(self._fs, self._pending_file, self._pending_diff)
         self.push_screen(modal)
         self.decision_future = modal.decision_future
+
+    async def on_diff_view_modal_decision_made(
+        self, message: DiffViewModal.DecisionMade
+    ) -> None:
+        if message.accepted:
+            await self._fs.apply_diff(self._pending_file, self._pending_diff)
 
 
 @pytest.mark.asyncio
