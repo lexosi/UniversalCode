@@ -38,7 +38,8 @@ class ConPTYAdapter(TerminalPort):
 
     async def write(self, data: bytes) -> None:
         if self._pty is not None:
-            self._pty.write(data)
+            text = data.decode("utf-8")
+            self._pty.write(text)
 
     async def read(self, size: int) -> bytes:
         if self._pty is None or self._loop is None:
