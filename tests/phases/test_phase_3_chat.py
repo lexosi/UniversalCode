@@ -56,7 +56,7 @@ class _ChatApp(App[None]):
 
         async for ev in self._use_case.execute([msg], system="You are helpful."):
             if isinstance(ev, TextDelta):
-                self._log.write(ev.text, end="")
+                self._log.write(ev.text)
 
         self._input.disabled = False
         self._input.focus()
@@ -93,5 +93,5 @@ async def test_streaming_tokens_appear_in_chat() -> None:
         await pilot.pause()
 
         log = app.query_one(RichLog)
-        ui_text = log.text.plain
+        ui_text = " ".join(line.plain for line in log.lines)
         assert "Hello world" in ui_text
