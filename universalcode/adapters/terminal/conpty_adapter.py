@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import asyncio
 
-from pywinpty import PtyProcess
-
 from universalcode.ports.terminal_port import TerminalPort
 
 
@@ -19,6 +17,10 @@ class ConPTYAdapter(TerminalPort):
     async def start(self, shell_type: str, cwd: str) -> None:
         if shell_type not in ("cmd", "powershell"):
             raise ValueError(f"Unsupported shell: {shell_type}")
+
+        # Lazy import so smoke test can be collected even if pywinpty is missing;
+        # the test will use importorskip to avoid runtime failure.
+        from pywinpty import PtyProcess
 
         exe = "cmd.exe" if shell_type == "cmd" else "powershell.exe"
 
