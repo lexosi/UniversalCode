@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universalcode"
+version = "0.1.0"
+description = "Windows AI‑powered TUI with embedded shells (UniversalCode)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "UniversalCode"}]
+dependencies = [
+    "textual",
+    "pywinpty",
+    "httpx",
+    "aiosqlite",
+    "keyring",
+    "tomli",
+    "tomli_w",
+    "unidiff",
+]
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+]
+[project.scripts]
+universalcode = "universalcode.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["universalcode*"]
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universalcode"
+version = "0.1.0"
+description = "Windows AI‑powered TUI with embedded shells (UniversalCode)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "UniversalCode"}]
+dependencies = [
+    "textual",
+    "pywinpty",
+    "httpx",
+    "aiosqlite",
+    "keyring",
+    "tomli",
+    "tomli_w",
+    "unidiff",
+]
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+]
+[project.scripts]
+universalcode = "universalcode.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["universalcode*"]
