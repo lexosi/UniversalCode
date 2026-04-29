@@ -53,6 +53,6 @@ class FileTreePanel(Vertical):
 
     def action_attach_file(self) -> None:
         tree = self.query_one(Tree)
-        node = tree.get_node_at(tree.cursor_line)
+        node = tree.cursor_node
         if node is not None and node.data is not None:
             self.post_message(self.AttachmentRequested(str(node.data)))
