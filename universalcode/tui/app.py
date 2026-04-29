@@ -25,7 +25,7 @@ from universalcode.domain.chat import (
     ToolCallDelta,
     ToolCallEnd,
 )
-from universalcode.domain.tool import ToolCall
+from universalcode.domain.tool import Tool, ToolCall
 from universalcode.infrastructure.di import build_dependencies
 from universalcode.tui.widgets.file_tree_panel import FileTreePanel
 
@@ -47,6 +47,49 @@ class UniversalCodeApp(App[None]):
         self._storage = deps.storage
         self._fs = deps.filesystem
         self._llm = deps.llm
+        self._tools: list[Tool] = [
+            Tool(
+                name="read_file",
+                description="Read the contents of a file",
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {
+                            "type": "string",
+                            "description": "Relative path to the file to read",
+                        },
+                    },
+                    "required": ["path"],
+                },
+            ),
+            Tool(
+                name="propose_diff",
+                description="Propose a unified diff for a file",
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "description": "Relative file path"},
+                        "unified_diff": {"type": "string", "description": "Unified diff to apply"},
+                    },
+                    "required": ["path", "unified_diff"],
+                },
+            ),
+            Tool(
+                name="run_command",
+                description="Run a shell command inside a terminal",
+                parameters_json_schema={
+                    "type": "object",
+                    "properties": {
+                        "shell": {
+                            "type": "string",
+                            "enum": ["powershell", "cmd"],
+                        },
+                        "command": {"type": "string"},
+                    },
+                    "required": ["shell", "command"],
+                },
+            ),
+        ]
         self._pending_attachment: str = ""
 
     # ------------------------------------------------------------ compose
@@ -131,6 +174,7 @@ class UniversalCodeApp(App[None]):
             async for stream_event in self._llm.stream(
                 conversation,
                 system="You are a concise assistant.",
+                tools=self._tools,
             ):
                 events.append(stream_event)
                 if isinstance(stream_event, TextDelta):
