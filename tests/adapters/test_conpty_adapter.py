@@ -17,9 +17,15 @@ async def test_echo_hello() -> None:
     await adapter.start(shell_type="cmd", cwd=os.getcwd())
     try:
         await adapter.write(b"echo hello\r\n")
-        # Allow the shell a moment to produce output
-        await asyncio.sleep(0.8)
-        data = await adapter.read(4096)
-        assert b"hello" in data
+        deadline = asyncio.get_running_loop().time() + 3.0
+        buffer = b""
+        while asyncio.get_running_loop().time() < deadline:
+            chunk = await adapter.read(4096)
+            if chunk:
+                buffer += chunk
+                if b"hello" in buffer:
+                    break
+            await asyncio.sleep(0.1)
+        assert b"hello" in buffer
     finally:
         await adapter.stop()
