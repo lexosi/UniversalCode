@@ -135,6 +135,6 @@ class LocalFileSystemAdapter(FileSystemPort):
             orig_idx += 1
 
         result = "\n".join(new_lines)
-        if had_eol:
+        if new_lines:
             result += "\n"
         return result
