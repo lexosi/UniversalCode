@@ -57,10 +57,10 @@ class TerminalPanel(Vertical):
             self._reader_task.cancel()
         await self._pty.stop()
 
-    def on_resize(self, event: Resize) -> None:
+    async def on_resize(self, event: Resize) -> None:
         rows = self._log.size.height or 24
         cols = self._log.size.width or 80
-        self._pty.set_winsize(rows, cols)
+        await self._pty.set_winsize(rows, cols)
 
     async def on_key(self, event: Key) -> None:
         data: bytes | None = None
