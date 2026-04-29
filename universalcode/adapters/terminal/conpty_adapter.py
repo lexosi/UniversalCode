@@ -30,6 +30,8 @@ class ConPTYAdapter(TerminalPort):
             cwd=cwd,
             dimensions=(24, 80),
         )
+        # Give the shell time to fully initialize before accepting input.
+        await asyncio.sleep(0.5)
 
     async def stop(self) -> None:
         if self._pty is not None:
