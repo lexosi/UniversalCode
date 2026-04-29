@@ -37,9 +37,15 @@ class _TestApp(App[None]):
     def __init__(self, fs: FileSystemPort) -> None:
         super().__init__()
         self._fs = fs
+        self.attached_paths: list[str] = []
 
     def compose(self) -> ComposeResult:
         yield FileTreePanel(self._fs)
+
+    def on_file_tree_panel_attachment_requested(
+        self, message: FileTreePanel.AttachmentRequested
+    ) -> None:
+        self.attached_paths.append(message.path)
 
 
 @pytest.mark.asyncio
@@ -57,7 +63,7 @@ async def test_tree_populates_root_children() -> None:
 
         # Root should have two direct children: readme.md and src
         assert root.children is not None
-        names = {child.label for child in root.children}
+        names = {child.label.plain for child in root.children}
         assert names == {"readme.md", "src"}
 
 
@@ -71,22 +77,16 @@ async def test_attach_emits_message_for_file_node() -> None:
         tree = app.query_one(Tree)
         await pilot.pause()
 
-        # Focus the tree and select the first file node (“readme.md”)
+        # Focus the tree and select the first file node ("readme.md")
         tree.focus()
-        # Cursor line set to first child
-        tree.highlight_line = 0  # Actually need to set cursor_line maybe
-        # Instead let's navigate with up/down
-        # Simpler: directly invoke the action after manually moving cursor?
-        # We'll navigate down to the file node
-        # root children index: readme.md (index 0), src (index 1)
-        # Starting cursor at root? The cursor_line initially is at root (0)
-        # Pressing down once will move to readme.md
+        # Navigate to the first child node
         await pilot.press("down")
-        messages: list[FileTreePanel.AttachmentRequested] = []
 
-        with app.collect_messages(FileTreePanel.AttachmentRequested) as catcher:
-            await pilot.press("a")
-            messages = catcher.results
+        # Press "a" to attach
+        await pilot.press("a")
 
-        assert len(messages) == 1
-        assert messages[0].path == "readme.md"
+        # Wait for the message handler to process
+        await pilot.pause()
+
+        assert len(app.attached_paths) == 1
+        assert app.attached_paths[0] == "readme.md"
