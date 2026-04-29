@@ -10,7 +10,7 @@ from universalcode.ports.terminal_port import TerminalPort
 
 
 def test_main_prints_ok(capsys: object) -> None:
-    __main__.main()
+    __main__.main(skeleton=True)
     captured = capsys.readouterr()  # type: ignore[attr-defined]
     assert captured.out.strip() == "ok"
 

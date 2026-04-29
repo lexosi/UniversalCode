@@ -1,0 +1,20 @@
+Screen {
+    layout: vertical;
+}
+
+#main-area {
+    height: 100%;
+}
+
+#status {
+    dock: top;
+    height: 1;
+    background: $panel;
+    color: $text;
+    text-style: bold;
+}
+
+#msg-input {
+    dock: bottom;
+    margin: 1;
+}
