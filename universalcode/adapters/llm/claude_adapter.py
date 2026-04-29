@@ -115,7 +115,7 @@ class ClaudeAdapter(LLMPort):
                         block = payload.get("content_block", {})
                         if block.get("type") == "tool_use":
                             tc_id = block.get("id")  # type: ignore[assignment]
-                            index = block.get("index")
+                            index = payload.get("index")
                             name = block.get("name", "")
                             if index is not None and tc_id:
                                 index_to_id[index] = tc_id
