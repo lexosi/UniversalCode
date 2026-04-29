@@ -46,11 +46,14 @@ class ConPTYAdapter(TerminalPort):
             return b""
         # PtyProcess.read() is synchronous and blocks until at least one byte
         # is available – run it in a thread executor.
-        return await self._loop.run_in_executor(
+        result = await self._loop.run_in_executor(
             None,
             self._pty.read,
             size,
         )
+        if isinstance(result, str):
+            return result.encode("utf-8")
+        return result
 
     async def set_winsize(self, rows: int, cols: int) -> None:
         if self._pty is not None:
