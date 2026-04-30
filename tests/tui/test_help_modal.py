@@ -106,7 +106,7 @@ async def test_help_modal_closes_on_enter_key() -> None:
 
     class _EnterApp(App[None]):
         def compose(self) -> ComposeResult:
-            ...
+            yield from ()
 
         async def on_mount(self) -> None:
             self.push_screen(HelpModal())
@@ -126,7 +126,7 @@ async def test_help_modal_closes_on_escape_with_table_focused() -> None:
 
     class _EscapeApp(App[None]):
         def compose(self) -> ComposeResult:
-            ...
+            yield from ()
 
         async def on_mount(self) -> None:
             self.push_screen(HelpModal())
@@ -149,7 +149,7 @@ async def test_help_modal_cursor_type_is_row() -> None:
 
     class _TypeApp(App[None]):
         def compose(self) -> ComposeResult:
-            ...
+            yield from ()
 
         async def on_mount(self) -> None:
             self.push_screen(HelpModal())
