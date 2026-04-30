@@ -31,7 +31,7 @@ class HelpModal(ModalScreen[None]):
 
     HelpModal > Vertical {
         width: 60;
-        height: auto;
+        max-height: 90%;
         background: $panel;
         border: solid $accent;
         padding: 1 2;
@@ -45,7 +45,7 @@ class HelpModal(ModalScreen[None]):
     }
 
     HelpModal DataTable {
-        height: auto;
+        height: 1fr;
     }
     """
 
