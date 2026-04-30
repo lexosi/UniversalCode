@@ -80,6 +80,8 @@ class TerminalPanel(Vertical):
         self._output_buffer = ""
         self._last_capture: CommandCapture | None = None
         self._capture_timeout_task: asyncio.Task[None] | None = None
+        self._resize_task: asyncio.Task[None] | None = None
+        self._pending_size: tuple[int, int] | None = None
 
     @property
     def shell(self) -> Literal["powershell", "cmd"]:
@@ -130,12 +132,31 @@ class TerminalPanel(Vertical):
             self._reader_task.cancel()
         if self._capture_timeout_task is not None:
             self._capture_timeout_task.cancel()
+        if self._resize_task is not None:
+            self._resize_task.cancel()
         await self._pty.stop()
 
     async def on_resize(self, event: Resize) -> None:
         size = self.content_size
-        if size.height > 0 and size.width > 0:
-            await self._pty.set_winsize(size.height, size.width)
+        if size.height <= 0 or size.width <= 0:
+            return
+        self._pending_size = (size.height, size.width)
+        if self._resize_task is not None and not self._resize_task.done():
+            self._resize_task.cancel()
+        self._resize_task = asyncio.create_task(self._apply_resize_debounced())
+
+    async def _apply_resize_debounced(self) -> None:
+        try:
+            await asyncio.sleep(0.15)
+            if self._pending_size is None:
+                return
+            rows, cols = self._pending_size
+            try:
+                await self._pty.set_winsize(rows, cols)
+            except Exception:
+                pass
+        except asyncio.CancelledError:
+            pass
 
     async def on_key(self, event: Key) -> None:
         data: bytes | None = None

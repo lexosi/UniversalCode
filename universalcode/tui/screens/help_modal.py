@@ -7,6 +7,7 @@ table. Dismissed by ``Esc`` or by pressing ``?`` again.
 from __future__ import annotations
 
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import DataTable, Static
@@ -50,14 +51,14 @@ class HelpModal(ModalScreen[None]):
     """
 
     BINDINGS = [
-        ("escape", "close", "Close"),
-        ("?", "close", "Close"),
+        Binding("escape", "close", "Close", priority=True),
+        Binding("question_mark", "close", "Close", priority=True),
     ]
 
     def compose(self) -> ComposeResult:
         with Vertical():
             yield Static("Keyboard shortcuts", id="help-title")
-            table: DataTable[str] = DataTable(zebra_stripes=True)
+            table: DataTable[str] = DataTable(zebra_stripes=True, cursor_type="row")
             table.add_columns("Key", "Action")
             for key, description in _ROWS:
                 table.add_row(key, description)
@@ -68,4 +69,10 @@ class HelpModal(ModalScreen[None]):
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         # Enter or double‑click on a row closes the modal
+        self.dismiss()
+
+    def on_mount(self) -> None:
+        self.focus()
+
+    def on_data_table_cell_selected(self, event: DataTable.CellSelected) -> None:
         self.dismiss()

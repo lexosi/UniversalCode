@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from textual.app import App, ComposeResult
+from textual.widgets import DataTable
 from tests._app_helpers import make_stub_dependencies
 from universalcode.tui.app import UniversalCodeApp
 from universalcode.tui.screens.help_modal import HelpModal
@@ -96,3 +98,64 @@ async def test_header_status_includes_model_and_cwd() -> None:
     assert "cwd:" in app.sub_title
     # Default config provider is deepseek → model is deepseek-v4-pro.
     assert "deepseek-v4-pro" in app.sub_title
+
+
+@pytest.mark.asyncio
+async def test_help_modal_closes_on_enter_key() -> None:
+    """Pressing Enter while a row is focused dismisses the help modal."""
+
+    class _EnterApp(App[None]):
+        def compose(self) -> ComposeResult:
+            ...
+
+        async def on_mount(self) -> None:
+            self.push_screen(HelpModal())
+
+    app = _EnterApp()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, HelpModal)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert not isinstance(app.screen, HelpModal)
+
+
+@pytest.mark.asyncio
+async def test_help_modal_closes_on_escape_with_table_focused() -> None:
+    """Pressing Escape while the DataTable is focused dismisses the modal."""
+
+    class _EscapeApp(App[None]):
+        def compose(self) -> ComposeResult:
+            ...
+
+        async def on_mount(self) -> None:
+            self.push_screen(HelpModal())
+
+    app = _EscapeApp()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert isinstance(app.screen, HelpModal)
+        table = app.query_one(DataTable)
+        table.focus()
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, HelpModal)
+
+
+@pytest.mark.asyncio
+async def test_help_modal_cursor_type_is_row() -> None:
+    """After mount the DataTable must have cursor_type='row'."""
+
+    class _TypeApp(App[None]):
+        def compose(self) -> ComposeResult:
+            ...
+
+        async def on_mount(self) -> None:
+            self.push_screen(HelpModal())
+
+    app = _TypeApp()
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        table = app.query_one(DataTable)
+        assert table.cursor_type == "row"
