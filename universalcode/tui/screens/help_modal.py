@@ -65,3 +65,7 @@ class HelpModal(ModalScreen[None]):
 
     def action_close(self) -> None:
         self.dismiss()
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        # Enter or double‑click on a row closes the modal
+        self.dismiss()

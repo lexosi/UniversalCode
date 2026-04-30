@@ -133,9 +133,9 @@ class TerminalPanel(Vertical):
         await self._pty.stop()
 
     async def on_resize(self, event: Resize) -> None:
-        rows = self._log.size.height or 24
-        cols = self._log.size.width or 80
-        await self._pty.set_winsize(rows, cols)
+        size = self.content_size
+        if size.height > 0 and size.width > 0:
+            await self._pty.set_winsize(size.height, size.width)
 
     async def on_key(self, event: Key) -> None:
         data: bytes | None = None
