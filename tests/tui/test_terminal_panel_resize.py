@@ -74,6 +74,8 @@ async def test_resize_is_debounced() -> None:
     app = _Host(panel)
     async with app.run_test() as pilot:
         await pilot.pause()
+        await asyncio.sleep(0.30)
+        term.winsize_calls.clear()
         sizes = [
             (24, 80), (25, 81), (26, 82), (27, 83), (28, 84),
             (29, 85), (30, 86), (31, 87), (32, 88), (33, 89),
@@ -100,6 +102,8 @@ async def test_resize_ignores_zero_dimensions() -> None:
     app = _Host(panel)
     async with app.run_test() as pilot:
         await pilot.pause()
+        await asyncio.sleep(0.30)
+        term.winsize_calls.clear()
         await _trigger_resize(panel, 0, 0)
         await _trigger_resize(panel, 0, 80)
         await _trigger_resize(panel, 24, 0)
@@ -121,6 +125,8 @@ async def test_resize_failure_does_not_crash() -> None:
     app = _Host(panel)
     async with app.run_test() as pilot:
         await pilot.pause()
+        await asyncio.sleep(0.30)
+        term.winsize_calls.clear()
         await _trigger_resize(panel, 24, 80)
         await asyncio.sleep(0.30)
         # The panel must still be alive and mounted.

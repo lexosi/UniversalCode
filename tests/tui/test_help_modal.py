@@ -135,7 +135,8 @@ async def test_help_modal_closes_on_escape_with_table_focused() -> None:
     async with app.run_test() as pilot:
         await pilot.pause()
         assert isinstance(app.screen, HelpModal)
-        table = app.query_one(DataTable)
+        await pilot.pause()
+        table = app.screen.query_one(DataTable)
         table.focus()
         await pilot.pause()
         await pilot.press("escape")
@@ -157,5 +158,7 @@ async def test_help_modal_cursor_type_is_row() -> None:
     app = _TypeApp()
     async with app.run_test() as pilot:
         await pilot.pause()
-        table = app.query_one(DataTable)
+        assert isinstance(app.screen, HelpModal)
+        await pilot.pause()
+        table = app.screen.query_one(DataTable)
         assert table.cursor_type == "row"
