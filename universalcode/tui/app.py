@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from typing import ClassVar
 
 from textual.app import App, ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
 from textual.widgets import (
     Footer,
@@ -22,6 +23,7 @@ from universalcode.domain.chat import (
 )
 from universalcode.domain.tool import Tool, ToolCall
 from universalcode.infrastructure.di import Dependencies, build_dependencies
+from universalcode.infrastructure.logging import setup_logging
 from universalcode.tui.screens.help_modal import HelpModal
 from universalcode.tui.widgets.confirmation_modal import ConfirmationModal
 from universalcode.tui.widgets.diff_view import DiffViewModal
@@ -35,7 +37,7 @@ class UniversalCodeApp(App[None]):
 
     CSS_PATH = "styles.tcss"
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         ("escape", "cancel", "Cancel"),
         ("ctrl+q", "quit", "Quit"),
         ("ctrl+shift+l", "send_capture_to_chat", "Send capture"),
@@ -67,12 +69,10 @@ class UniversalCodeApp(App[None]):
         self._session_id: str = ""
 
         # Header status (§5.1): "UniversalCode | <model> | cwd: <cwd>".
-        provider = deps.config.llm.provider
-        active_model = (
-            deps.config.llm.deepseek_model
-            if provider == "deepseek"
-            else deps.config.llm.anthropic_model
-        )
+        # Derive the label from the *wired* adapter (deps.llm.MODEL), not from
+        # config, so the header can never claim a model the LLM port is not
+        # actually running. Stubs lack MODEL -> "offline".
+        active_model: str = getattr(deps.llm, "MODEL", "offline")
         self.title = "UniversalCode"
         self.sub_title = f"{active_model} | cwd: {deps.config.app.cwd}"
 
@@ -397,16 +397,20 @@ class UniversalCodeApp(App[None]):
                 assistant_text = "".join(
                     e.text for e in events if isinstance(e, TextDelta)
                 )
-                if assistant_text:
+                # Extract the tool calls the model requested THIS turn before
+                # building the assistant Message so its `tool_calls` can carry
+                # the tool_use ids the adapters re-inject into the wire.
+                tool_calls = extract_tool_calls(events)
+                if assistant_text or tool_calls:
                     assistant_msg = Message(
                         id=str(uuid.uuid4()),
                         role=Role.ASSISTANT,
                         content=assistant_text,
+                        tool_calls=tuple(tool_calls),
                     )
                     await self._storage.add_message(assistant_msg)
                     conversation.append(assistant_msg)
 
-                tool_calls = extract_tool_calls(events)
                 if not tool_calls:
                     break
                 for tc in tool_calls:
@@ -416,6 +420,7 @@ class UniversalCodeApp(App[None]):
                         role=Role.TOOL,
                         content=result_content,
                         metadata={"tool_call_id": tc.id},
+                        tool_call_id=tc.id,
                     )
                     await self._storage.add_message(tool_msg)
                     conversation.append(tool_msg)
@@ -429,4 +434,5 @@ class UniversalCodeApp(App[None]):
 
 def run_app() -> None:
     """Entry point for the TUI."""
+    setup_logging()
     UniversalCodeApp().run()

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from textual.app import ComposeResult
@@ -13,6 +14,8 @@ from textual.message import Message
 from universalcode.domain.terminal import CommandCapture
 from universalcode.ports.terminal_port import TerminalPort
 from universalcode.tui.widgets.selectable_rich_log import SelectableRichLog
+
+logger = logging.getLogger(__name__)
 
 # CSI escapes (\x1b[...) and OSC sequences (\x1b]...\x07). Strips colours and
 # cursor-movement codes so prompt regexes and command-echo stripping run on
@@ -124,8 +127,9 @@ class TerminalPanel(Vertical):
         except asyncio.CancelledError:
             pass
         except Exception:
-            # log
-            pass
+            # Reader loop crashed. Log with traceback but do not propagate:
+            # a failed pty reader must not tear down the whole App.
+            logger.exception("terminal read loop failed")
 
     async def on_unmount(self) -> None:
         if hasattr(self, "_reader_task"):
@@ -224,7 +228,7 @@ class TerminalPanel(Vertical):
             command=self._pending_command,
             output=output,
             exit_code=None,
-            captured_at=datetime.now(timezone.utc).isoformat(),
+            captured_at=datetime.now(UTC).isoformat(),
             initiated_by="user",
         )
         self._last_capture = captured

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-
 from textual.app import App, ComposeResult
 from textual.widgets import DataTable
+
 from tests._app_helpers import make_stub_dependencies
 from universalcode.tui.app import UniversalCodeApp
 from universalcode.tui.screens.help_modal import HelpModal
@@ -96,8 +96,10 @@ async def test_header_status_includes_model_and_cwd() -> None:
     # Title and sub-title are set in __init__; no need to mount.
     assert app.title == "UniversalCode"
     assert "cwd:" in app.sub_title
-    # Default config provider is deepseek → model is deepseek-v4-pro.
-    assert "deepseek-v4-pro" in app.sub_title
+    # Header reflects the WIRED llm adapter, not config. make_stub_dependencies
+    # injects StubLLMPort (no MODEL) → header shows "offline". This guards the
+    # CRITICAL fix: the header must never claim a model the port isn't running.
+    assert "offline" in app.sub_title
 
 
 @pytest.mark.asyncio
