@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+from typing import ClassVar
 
 from textual.app import ComposeResult
+from textual.binding import BindingType
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
@@ -15,7 +17,7 @@ from universalcode.ports.filesystem_port import FileSystemPort
 class DiffViewModal(ModalScreen[bool]):
     """Left/right diff preview with A to accept, R to reject."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         ("a", "accept_diff", "Accept"),
         ("r", "reject_diff", "Reject"),
     ]

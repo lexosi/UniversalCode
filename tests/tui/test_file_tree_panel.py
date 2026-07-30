@@ -4,9 +4,9 @@ import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Tree
 
-from universalcode.tui.widgets.file_tree_panel import FileTreePanel
 from universalcode.domain.file_tree import FileNode
 from universalcode.ports.filesystem_port import FileSystemPort
+from universalcode.tui.widgets.file_tree_panel import FileTreePanel
 
 
 class _MockFileSystem(FileSystemPort):

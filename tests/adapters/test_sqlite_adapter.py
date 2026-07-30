@@ -6,7 +6,7 @@ call any setup hook explicitly.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -24,7 +24,7 @@ def _session(id_: str = "s1") -> Session:
         title="t",
         system_prompt="sp",
         model="deepseek-v4-pro",
-        cwd="F:\\proyectosprog",
+        cwd="C:\\project",
     )
 
 
@@ -274,7 +274,7 @@ async def test_update_diff_status_unknown_id_is_silent_noop(tmp_db: str) -> None
         await adapter.update_diff_status(
             "nope",
             status="applied",
-            resolved_at=datetime.now(timezone.utc).isoformat(),
+            resolved_at=datetime.now(UTC).isoformat(),
         )
     finally:
         await adapter.close()

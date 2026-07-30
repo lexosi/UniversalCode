@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiosqlite
@@ -44,7 +44,7 @@ class MigrationRunner:
                 await conn.executescript(sql)
                 await conn.execute(
                     "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-                    (version, file_path.name, datetime.now(timezone.utc).isoformat()),
+                    (version, file_path.name, datetime.now(UTC).isoformat()),
                 )
                 await conn.commit()
             except BaseException:

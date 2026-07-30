@@ -16,7 +16,7 @@ def test_session_allows_none_title() -> None:
         title=None,
         system_prompt="Be helpful",
         model="deepseek-v4-pro",
-        cwd="F:\\proyectosprog",
+        cwd="C:\\project",
     )
     assert s.title is None
 

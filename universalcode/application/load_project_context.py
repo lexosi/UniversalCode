@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from universalcode.domain.chat import Message, Session
 from universalcode.domain.diff import DiffProposal
@@ -65,7 +65,7 @@ class LoadProjectContextUseCase:
     async def _create_session(self) -> Session:
         session = Session(
             id=str(uuid.uuid4()),
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
             title=None,
             system_prompt=self._default_system_prompt,
             model=self._default_model,

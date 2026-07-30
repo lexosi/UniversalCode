@@ -5,29 +5,60 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "universalcode"
 version = "0.1.0"
-description = "Windows AI‑powered TUI with embedded shells (UniversalCode)"
+description = "Windows AI-powered TUI with embedded elevated shells and hexagonal architecture (UniversalCode)"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"
 license = {text = "MIT"}
 authors = [{name = "UniversalCode"}]
-dependencies = [
-    "textual",
-    "pywinpty",
-    "httpx",
-    "aiosqlite",
-    "keyring",
-    "tomli",
-    "tomli_w",
-    "unidiff",
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: Microsoft :: Windows",
+    "Environment :: Console",
+    "License :: OSI Approved :: MIT License",
+    "Intended Audience :: Developers",
 ]
+dependencies = [
+    "textual==8.2.8",
+    "rich==15.0.0",
+    "pywinpty==3.0.5",
+    "httpx==0.28.1",
+    "aiosqlite==0.22.1",
+    "keyring==25.7.0",
+    "tomli==2.4.1",
+    "tomli_w==1.2.0",
+    "unidiff==1.0.0",
+]
+
 [project.optional-dependencies]
 dev = [
-    "pytest",
-    "pytest-asyncio",
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "mypy==2.3.0",
+    "ruff==0.16.0",
 ]
+
 [project.scripts]
 universalcode = "universalcode.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["universalcode*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["universalcode"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E501/whitespace (E1-E3) are owned by the formatter, not selected in lint (ruff's
+# recommended pairing). RUF001/2/3 (ambiguous unicode) ignored: arrows/accents in
+# prose comments are intentional.
+select = ["E4", "E7", "E9", "F", "I", "UP", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]

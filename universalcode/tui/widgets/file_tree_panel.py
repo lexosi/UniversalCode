@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Self
+from typing import ClassVar, Self
 
 from textual.app import ComposeResult
+from textual.binding import BindingType
 from textual.containers import Vertical
 from textual.message import Message
 from textual.widgets import Static, Tree
@@ -14,7 +15,7 @@ from universalcode.ports.filesystem_port import FileSystemPort
 class FileTreePanel(Vertical):
     """File tree widget with “attach to next message” via keybinding ``a``."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         ("a", "attach_file", "Attach"),
     ]
 

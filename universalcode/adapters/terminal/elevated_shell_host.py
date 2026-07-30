@@ -64,7 +64,7 @@ def _log(level: str, event: str, **extra: Any) -> None:
     if _log_fh is None:
         return
     record: dict[str, Any] = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         "level": level,
         "event": event,
     }
@@ -120,7 +120,7 @@ def _terminate_process_by_pid(pid: int) -> bool:
 # ─────────────────────────────────────── Token / PID file plumbing ───────────
 def _apply_token_file(token_file: str) -> str:
     """Read and delete the token file, returning its content (without trailing newline)."""
-    with open(token_file, "r", encoding="utf-8") as fh:
+    with open(token_file, encoding="utf-8") as fh:
         token = fh.read().strip()
     try:
         os.remove(token_file)

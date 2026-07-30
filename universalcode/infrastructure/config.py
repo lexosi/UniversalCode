@@ -3,11 +3,10 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
 import tomli
 import tomli_w
-
 
 # ---------------------------------------------------------------------------
 # domain-level config value objects
@@ -22,7 +21,7 @@ class AppConfig:
 
 @dataclass(frozen=True)
 class LLMConfig:
-    provider: str
+    provider: Literal["deepseek", "anthropic"]
     deepseek_model: str
     deepseek_thinking_enabled: bool
     deepseek_reasoning_effort: str
@@ -83,7 +82,7 @@ _DEFAULT_DANGEROUS_PATTERNS: list[str] = [
 def _raw_defaults() -> dict[str, Any]:
     """Return the default TOML document used when no config file exists."""
     return {
-        "app": {"cwd": "F:\\proyectosprog", "theme": "dark"},
+        "app": {"cwd": os.getcwd(), "theme": "dark"},
         "llm": {
             "provider": "deepseek",
             "deepseek_model": "deepseek-v4-pro",
@@ -129,13 +128,20 @@ def _build_config(data: dict[str, Any]) -> Config:
     def _val(section: str, key: str) -> Any:
         return data.get(section, {}).get(key, raw[section][key])
 
+    provider_raw = str(_val("llm", "provider"))
+    if provider_raw not in ("deepseek", "anthropic"):
+        raise ValueError(
+            f"unknown llm provider: {provider_raw!r}; expected 'deepseek' or 'anthropic'"
+        )
+    provider = cast(Literal["deepseek", "anthropic"], provider_raw)
+
     return Config(
         app=AppConfig(
             cwd=str(_val("app", "cwd")),
             theme=str(_val("app", "theme")),
         ),
         llm=LLMConfig(
-            provider=str(_val("llm", "provider")),
+            provider=provider,
             deepseek_model=str(_val("llm", "deepseek_model")),
             deepseek_thinking_enabled=bool(_val("llm", "deepseek_thinking_enabled")),
             deepseek_reasoning_effort=str(_val("llm", "deepseek_reasoning_effort")),

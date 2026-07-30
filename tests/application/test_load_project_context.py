@@ -18,7 +18,7 @@ def _build_use_case(storage: SqliteStorageAdapter) -> LoadProjectContextUseCase:
         storage,
         default_model="deepseek-v4-pro",
         default_system_prompt="You are concise.",
-        default_cwd="F:\\proyectosprog",
+        default_cwd="C:\\project",
     )
 
 
@@ -33,7 +33,7 @@ async def test_first_run_creates_and_persists_session(tmp_path: Path) -> None:
 
         assert ctx.session.id != ""
         assert ctx.session.model == "deepseek-v4-pro"
-        assert ctx.session.cwd == "F:\\proyectosprog"
+        assert ctx.session.cwd == "C:\\project"
         assert ctx.messages == []
         assert ctx.commands == []
         assert ctx.diffs == []
@@ -60,7 +60,7 @@ async def test_existing_session_is_loaded_with_messages_and_commands(
             title=None,
             system_prompt="seed prompt",
             model="deepseek-v4-pro",
-            cwd="F:\\proyectosprog",
+            cwd="C:\\project",
         )
         await storage.add_session(existing)
         await storage.set_active_session("seed")

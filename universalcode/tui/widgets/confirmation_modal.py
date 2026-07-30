@@ -13,9 +13,10 @@ Per spec §5.5 / §5.8.
 from __future__ import annotations
 
 import asyncio
+from typing import ClassVar
 
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.containers import Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
@@ -27,7 +28,7 @@ CONFIRM_LITERAL = "yes"
 class ConfirmationModal(ModalScreen[bool]):
     """Confirm an AI-initiated shell command."""
 
-    BINDINGS = [
+    BINDINGS: ClassVar[list[BindingType]] = [
         Binding("a", "accept", "Allow", show=True, priority=True),
         Binding("r", "reject", "Reject", show=True, priority=True),
         Binding("escape", "reject", "Reject", show=False, priority=True),

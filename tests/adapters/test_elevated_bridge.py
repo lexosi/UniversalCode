@@ -235,7 +235,7 @@ async def test_oversize_frame_from_helper_terminates_listener_reader() -> None:
     ) -> None:
         def _worker() -> None:
             try:
-                with open(token_file, "r", encoding="utf-8") as fh:
+                with open(token_file, encoding="utf-8") as fh:
                     token = fh.read().strip()
             except OSError:
                 return

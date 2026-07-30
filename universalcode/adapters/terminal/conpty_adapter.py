@@ -26,7 +26,8 @@ import secrets
 import socket
 import sys
 import threading
-from typing import Any, Callable, Literal
+from collections.abc import Callable
+from typing import Any, Literal
 
 from universalcode.ports.terminal_port import TerminalPort
 
@@ -241,7 +242,7 @@ class ConPTYAdapter(TerminalPort):
 
             try:
                 conn, _addr = listener.accept()
-            except socket.timeout as exc:
+            except TimeoutError as exc:
                 self._cleanup_token_file()
                 raise TimeoutError(
                     f"Helper did not connect within {HANDSHAKE_TIMEOUT_S}s"

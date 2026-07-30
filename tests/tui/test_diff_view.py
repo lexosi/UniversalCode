@@ -4,9 +4,9 @@ import pytest
 from textual.app import App, ComposeResult
 
 from universalcode.application.apply_diff import compute_patched_text
-from universalcode.tui.widgets.diff_view import DiffViewModal
 from universalcode.domain.file_tree import FileNode
 from universalcode.ports.filesystem_port import FileSystemPort
+from universalcode.tui.widgets.diff_view import DiffViewModal
 
 
 class _RecordingFileSystem(FileSystemPort):

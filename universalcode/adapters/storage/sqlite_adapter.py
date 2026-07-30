@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
 
@@ -121,7 +121,7 @@ class SqliteStorageAdapter(StoragePort):
         metadata_json = (
             json.dumps(message.metadata) if message.metadata else None
         )
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         await conn.execute(
             "INSERT INTO messages "
             "(id, session_id, role, content, created_at, metadata_json) "
@@ -224,7 +224,7 @@ class SqliteStorageAdapter(StoragePort):
         session_id = self._require_active_session()
         diff_id = diff.id or str(uuid.uuid4())
         proposed_at = (
-            diff.proposed_at or datetime.now(timezone.utc).isoformat()
+            diff.proposed_at or datetime.now(UTC).isoformat()
         )
         await conn.execute(
             "INSERT INTO diffs "
