@@ -18,9 +18,13 @@ def extract_tool_calls(events: list[StreamEvent]) -> list[ToolCall]:
                 tool_groups[ev.id]["args_parts"].append(ev.args_json_chunk)
     result: list[ToolCall] = []
     for tc_id, info in tool_groups.items():
-        try:
-            args = json.loads("".join(info["args_parts"]))
-        except json.JSONDecodeError:
-            continue
+        joined = "".join(info["args_parts"]).strip()
+        if not joined:
+            args: dict[str, Any] = {}
+        else:
+            try:
+                args = json.loads(joined)
+            except json.JSONDecodeError:
+                continue
         result.append(ToolCall(id=tc_id, name=info["name"], args=args))
     return result

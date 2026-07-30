@@ -73,6 +73,10 @@ class DeepSeekAdapter(LLMPort):
 
             client = await self._ensure_client()
             open_tool_ids: set[str] = set()
+            # Map the stream `index` (stable across chunks) to the real
+            # OpenAI tool-call `id` (delivered only in the first chunk) so
+            # Start/Delta/End all emit the same id. Mirrors claude_adapter.py.
+            index_to_id: dict[int, str] = {}
 
             async with client.stream(
                 "POST",
@@ -108,21 +112,32 @@ class DeepSeekAdapter(LLMPort):
 
                     # tool calls
                     for tc in delta.get("tool_calls", []):
-                        tc_id = str(tc["index"])
-                        if tc_id not in open_tool_ids:
-                            if "id" in tc:
-                                yield ToolCallStart(id=tc["id"], name=tc.get("function", {}).get("name", ""))
-                                open_tool_ids.add(tc["id"])
-                            else:
-                                # sometimes name delivered before id; handle gracefully
+                        idx = tc["index"]
+                        if "id" in tc:
+                            # First chunk of this tool call: register the real id.
+                            real_id = tc["id"]
+                            index_to_id[idx] = real_id
+                            if real_id not in open_tool_ids:
+                                yield ToolCallStart(
+                                    id=real_id,
+                                    name=tc.get("function", {}).get("name", ""),
+                                )
+                                open_tool_ids.add(real_id)
+                        else:
+                            real_id = index_to_id.get(idx, "")
+                            if not real_id:
+                                # name-before-id: emit Start keyed by the stream
+                                # index until the real id shows up (graceful).
+                                real_id = str(idx)
                                 fn = tc.get("function", {})
                                 name = fn.get("name")
-                                if name:
-                                    yield ToolCallStart(id=tc_id, name=name)
-                                    open_tool_ids.add(tc_id)
+                                if name and real_id not in open_tool_ids:
+                                    yield ToolCallStart(id=real_id, name=name)
+                                    open_tool_ids.add(real_id)
+                                index_to_id[idx] = real_id
                         if "function" in tc and "arguments" in tc["function"]:
                             args = tc["function"]["arguments"]
-                            yield ToolCallDelta(id=tc_id, args_json_chunk=args)
+                            yield ToolCallDelta(id=real_id, args_json_chunk=args)
 
                     # finish reason – close any open tool calls
                     if finish:

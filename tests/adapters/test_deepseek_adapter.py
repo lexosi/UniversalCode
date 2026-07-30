@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import httpx
 import pytest
 
 from universalcode.adapters.llm.deepseek_adapter import DeepSeekAdapter
+from universalcode.application.tool_extractor import extract_tool_calls
 from universalcode.domain.chat import (
     Done,
     Error,
@@ -371,3 +373,171 @@ async def test_tool_use_roundtrip_pairs_assistant_and_tool_ids() -> None:
     assert assistant["tool_calls"][0]["id"] == tool_msg["tool_call_id"] == "call_abc"
     # And the assistant carrying tool_calls must precede its tool result on the wire.
     assert wire.index(assistant) < wire.index(tool_msg)
+
+
+# ---------------------------------------------------------------------------
+# RESPONSE-path round-trip tests (the tool-use wire the 8 wire-real tests skip).
+# These feed raw SSE bytes → adapter.stream() → ToolCallStart/Delta/End events →
+# extract_tool_calls(events) → ToolCall, asserting the assembled tool call.
+# The 8 wire-real tests above only exercise _format_messages (the request body);
+# B2 slipped through because NOTHING drove the RESPONSE path end-to-end.
+
+
+def _sse_from_chunks(chunks: list[dict[str, Any]]) -> bytes:
+    """Build a DeepSeek SSE body: one `data: <json>` frame per chunk, then [DONE].
+
+    Mirrors the real wire: each chunk is a single OpenAI streaming delta object
+    (`{"choices":[{"delta":{...},"finish_reason":...}]}`), frames separated by
+    a blank line, stream terminated by `data: [DONE]`.
+    """
+    frames = [f"data: {json.dumps(chunk)}\n\n" for chunk in chunks]
+    frames.append("data: [DONE]\n\n")
+    return "".join(frames).encode()
+
+
+def _tool_call_chunk(
+    *,
+    index: int,
+    tool_id: str | None = None,
+    name: str | None = None,
+    arguments: str | None = None,
+    finish_reason: str | None = None,
+) -> dict[str, Any]:
+    """One streaming chunk carrying a single tool_call delta.
+
+    Real DeepSeek wire: the FIRST chunk of a tool call carries `id`+`type`+
+    `function.name`; SUBSEQUENT chunks carry only `index`+`function.arguments`.
+    Passing tool_id/name=None models those subsequent (id-less) chunks.
+    """
+    function: dict[str, Any] = {}
+    if name is not None:
+        function["name"] = name
+    if arguments is not None:
+        function["arguments"] = arguments
+    tc: dict[str, Any] = {"index": index}
+    if tool_id is not None:
+        tc["id"] = tool_id
+        tc["type"] = "function"
+    if function:
+        tc["function"] = function
+    return {"choices": [{"delta": {"tool_calls": [tc]}, "finish_reason": finish_reason}]}
+
+
+def _finish_chunk(reason: str = "tool_calls") -> dict[str, Any]:
+    """Terminal streaming chunk carrying the finish_reason (empty delta)."""
+    return {"choices": [{"delta": {}, "finish_reason": reason}]}
+
+
+def _adapter_with_sse(sse_body: bytes) -> DeepSeekAdapter:
+    """A DeepSeekAdapter whose transport replays the given SSE body verbatim."""
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, content=sse_body, headers={"Content-Type": "text/event-stream"}
+        )
+
+    transport = httpx.MockTransport(_handler)
+    client = httpx.AsyncClient(transport=transport)
+    return DeepSeekAdapter(_FakeSecrets(), httpx_client=client)
+
+
+@pytest.mark.asyncio
+async def test_streaming_tool_call_assembles_with_real_id() -> None:
+    """B2 regression: id lives only in the 1st chunk, index in all; the assembled
+    ToolCall must carry the REAL OpenAI id (not the stream index) and joined args.
+
+    Pre-fix, ToolCallStart used the real id but Delta/End used str(index)="0",
+    so extract_tool_calls never matched the deltas → args empty → tool dropped.
+    """
+    # Arrange — 1st chunk: id + name + empty args; then fragmented arguments.
+    real_id = "call_00_zNvVp57Xq9RkLmN"
+    sse_body = _sse_from_chunks(
+        [
+            _tool_call_chunk(index=0, tool_id=real_id, name="add_numbers", arguments=""),
+            _tool_call_chunk(index=0, arguments="{"),
+            _tool_call_chunk(index=0, arguments='"a"'),
+            _tool_call_chunk(index=0, arguments=": 17"),
+            _tool_call_chunk(index=0, arguments=', "b": 25'),
+            _tool_call_chunk(index=0, arguments="}"),
+            _finish_chunk(),
+        ]
+    )
+    adapter = _adapter_with_sse(sse_body)
+
+    # Act
+    events: list[StreamEvent] = []
+    async for event in adapter.stream([Message(id="1", role=Role.USER, content="add 17 and 25")]):
+        events.append(event)
+    tool_calls = extract_tool_calls(events)
+
+    # Assert
+    assert len(tool_calls) == 1
+    tc = tool_calls[0]
+    # The REAL id — not "0" (the stream index). This is the exact B2 assertion.
+    assert tc.id == real_id
+    assert tc.id != "0"
+    assert tc.name == "add_numbers"
+    assert tc.args == {"a": 17, "b": 25}
+
+
+@pytest.mark.asyncio
+async def test_streaming_parallel_tool_calls_keep_distinct_real_ids() -> None:
+    """Two concurrent tool calls (index 0 and 1) each keep their own real id and args."""
+    # Arrange — interleaved indices, each opened with its own id, then fed args.
+    id_a = "call_00_addAAA"
+    id_b = "call_01_mulBBB"
+    sse_body = _sse_from_chunks(
+        [
+            _tool_call_chunk(index=0, tool_id=id_a, name="add_numbers", arguments=""),
+            _tool_call_chunk(index=1, tool_id=id_b, name="multiply", arguments=""),
+            _tool_call_chunk(index=0, arguments='{"a": 1, "b": 2}'),
+            _tool_call_chunk(index=1, arguments='{"x": 3, "y": 4}'),
+            _finish_chunk(),
+        ]
+    )
+    adapter = _adapter_with_sse(sse_body)
+
+    # Act
+    events: list[StreamEvent] = []
+    async for event in adapter.stream([Message(id="1", role=Role.USER, content="do both")]):
+        events.append(event)
+    tool_calls = extract_tool_calls(events)
+
+    # Assert
+    assert len(tool_calls) == 2
+    by_id = {tc.id: tc for tc in tool_calls}
+    assert set(by_id) == {id_a, id_b}
+    assert by_id[id_a].name == "add_numbers"
+    assert by_id[id_a].args == {"a": 1, "b": 2}
+    assert by_id[id_b].name == "multiply"
+    assert by_id[id_b].args == {"x": 3, "y": 4}
+
+
+@pytest.mark.asyncio
+async def test_streaming_tool_call_empty_args_not_dropped() -> None:
+    """B1 via SSE: a tool call whose arguments stay "" yields ToolCall(args={}), not dropped.
+
+    Pre-fix, extract_tool_calls did json.loads("") → JSONDecodeError → continue,
+    silently dropping a params-less tool call. A tool with no params is a valid {}.
+    """
+    # Arrange — single tool call, arguments always empty (no params).
+    real_id = "call_00_noArgsZZZ"
+    sse_body = _sse_from_chunks(
+        [
+            _tool_call_chunk(index=0, tool_id=real_id, name="get_time", arguments=""),
+            _finish_chunk(),
+        ]
+    )
+    adapter = _adapter_with_sse(sse_body)
+
+    # Act
+    events: list[StreamEvent] = []
+    async for event in adapter.stream([Message(id="1", role=Role.USER, content="what time is it")]):
+        events.append(event)
+    tool_calls = extract_tool_calls(events)
+
+    # Assert
+    assert len(tool_calls) == 1
+    assert tool_calls[0].id == real_id
+    assert tool_calls[0].name == "get_time"
+    assert tool_calls[0].args == {}
