@@ -6,7 +6,6 @@ from typing import Literal
 
 import pytest
 from textual.app import App, ComposeResult
-from textual.geometry import Size
 
 from universalcode.ports.terminal_port import TerminalPort
 from universalcode.tui.widgets.terminal_panel import TerminalPanel
