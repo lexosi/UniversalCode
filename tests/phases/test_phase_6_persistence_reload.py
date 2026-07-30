@@ -12,8 +12,13 @@ from pathlib import Path
 import pytest
 from textual.widgets import RichLog
 
-from universalcode.adapters.stub_adapters import StubTerminalPort
 from universalcode.adapters.storage.sqlite_adapter import SqliteStorageAdapter
+from universalcode.adapters.stub_adapters import (
+    StubFileSystemPort,
+    StubLLMPort,
+    StubSecretsPort,
+    StubTerminalPort,
+)
 from universalcode.domain.chat import Message, Role, Session
 from universalcode.infrastructure.config import Config
 from universalcode.infrastructure.di import build_dependencies
@@ -70,6 +75,9 @@ async def test_app_reload_renders_persisted_messages_and_history(
     deps = build_dependencies(
         terminal_factory=_stub_terminal_factory,
         storage_factory=_storage_factory,
+        llm_factory=lambda config, secrets: StubLLMPort(),
+        filesystem_factory=lambda config: StubFileSystemPort(),
+        secrets_factory=lambda: StubSecretsPort(),
     )
     app = UniversalCodeApp(dependencies=deps)
     async with app.run_test() as pilot:

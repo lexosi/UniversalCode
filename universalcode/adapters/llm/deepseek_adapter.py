@@ -11,6 +11,7 @@ from universalcode.domain.chat import (
     Error,
     Message,
     ReasoningDelta,
+    Role,
     StreamEvent,
     TextDelta,
     ToolCallDelta,
@@ -98,11 +99,11 @@ class DeepSeekAdapter(LLMPort):
                     finish = choices[0].get("finish_reason")
 
                     # content tokens
-                    if "content" in delta and delta["content"]:
+                    if delta.get("content"):
                         yield TextDelta(text=delta["content"])
 
                     # reasoning tokens (only present when thinking=True)
-                    if "reasoning_content" in delta and delta["reasoning_content"]:
+                    if delta.get("reasoning_content"):
                         yield ReasoningDelta(text=delta["reasoning_content"])
 
                     # tool calls
@@ -144,11 +145,44 @@ class DeepSeekAdapter(LLMPort):
         if system:
             result.append({"role": "system", "content": system})
         for msg in messages:
+            if msg.role == Role.TOOL:
+                # Tool result → OpenAI `role:"tool"` carrying the tool_call_id
+                # that matches the preceding assistant `tool_calls[].id`.
+                # Without the id (and the assistant array) DeepSeek returns 400
+                # "tool message must respond to preceding tool_calls".
+                result.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": msg.tool_call_id,
+                        "content": msg.content,
+                    }
+                )
+                continue
+
             d: dict[str, Any] = {"role": msg.role.value, "content": msg.content}
-            if thinking and msg.role.value == "assistant":
-                reasoning = msg.metadata.get("reasoning_content")
-                if reasoning:
-                    d["reasoning_content"] = reasoning
+
+            if msg.role == Role.ASSISTANT:
+                if msg.tool_calls:
+                    # OpenAI: an assistant that requests tools carries the
+                    # `tool_calls` array; `arguments` is a JSON *string*.
+                    # `content` is null when there is no accompanying text.
+                    d["content"] = msg.content if msg.content else None
+                    d["tool_calls"] = [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {
+                                "name": tc.name,
+                                "arguments": json.dumps(tc.args),
+                            },
+                        }
+                        for tc in msg.tool_calls
+                    ]
+                if thinking:
+                    reasoning = msg.metadata.get("reasoning_content")
+                    if reasoning:
+                        d["reasoning_content"] = reasoning
+
             result.append(d)
         return result
 

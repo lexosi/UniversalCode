@@ -8,6 +8,9 @@ touching the real ``%APPDATA%`` DB. This module centralises that override.
 from __future__ import annotations
 
 from universalcode.adapters.stub_adapters import (
+    StubFileSystemPort,
+    StubLLMPort,
+    StubSecretsPort,
     StubStoragePort,
     StubTerminalPort,
 )
@@ -30,4 +33,7 @@ def make_stub_dependencies() -> Dependencies:
     return build_dependencies(
         terminal_factory=stub_terminal_factory,
         storage_factory=stub_storage_factory,
+        llm_factory=lambda config, secrets: StubLLMPort(),
+        filesystem_factory=lambda config: StubFileSystemPort(),
+        secrets_factory=lambda: StubSecretsPort(),
     )

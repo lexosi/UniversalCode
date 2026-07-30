@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from universalcode.domain.chat import ToolCallStart, ToolCallDelta, StreamEvent
+from universalcode.domain.chat import StreamEvent, ToolCallDelta, ToolCallStart
 from universalcode.domain.tool import ToolCall
 
 

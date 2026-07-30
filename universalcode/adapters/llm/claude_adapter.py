@@ -167,6 +167,45 @@ class ClaudeAdapter(LLMPort):
         for msg in messages:
             if msg.role == Role.SYSTEM:
                 continue  # handled via top-level `system`
+
+            if msg.role == Role.TOOL:
+                # Tool result → `tool_result` block inside a `user` message
+                # (Anthropic rejects a plain `{"role":"tool"}` with 400).
+                # Coalesce CONSECUTIVE tool results into ONE user message:
+                # Anthropic requires all tool_result blocks of a turn together
+                # (parallel tool use).
+                tool_result_block: dict[str, Any] = {
+                    "type": "tool_result",
+                    "tool_use_id": msg.tool_call_id,
+                    "content": msg.content,
+                }
+                if (
+                    result
+                    and result[-1]["role"] == "user"
+                    and isinstance(result[-1]["content"], list)
+                ):
+                    result[-1]["content"].append(tool_result_block)
+                else:
+                    result.append({"role": "user", "content": [tool_result_block]})
+                continue
+
+            if msg.role == Role.ASSISTANT and msg.tool_calls:
+                # Re-inject the `tool_use` block(s) the assistant requested,
+                # preceded by the text block only when there is text.
+                blocks: list[dict[str, Any]] = []
+                if msg.content:
+                    blocks.append({"type": "text", "text": msg.content})
+                for tc in msg.tool_calls:
+                    blocks.append({
+                        "type": "tool_use",
+                        "id": tc.id,
+                        "name": tc.name,
+                        "input": tc.args,
+                    })
+                result.append({"role": "assistant", "content": blocks})
+                continue
+
+            # Plain user / assistant text.
             result.append({"role": msg.role.value, "content": msg.content})
         return result
 

@@ -3,11 +3,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from universalcode.adapters.stub_adapters import (
-    StubFileSystemPort,
-    StubLLMPort,
-    StubSecretsPort,
+from universalcode.adapters.filesystem.local_fs_adapter import (
+    LocalFileSystemAdapter,
 )
+from universalcode.adapters.llm.claude_adapter import ClaudeAdapter
+from universalcode.adapters.llm.deepseek_adapter import DeepSeekAdapter
+from universalcode.adapters.secrets.keyring_adapter import KeyringAdapter
 from universalcode.adapters.storage.sqlite_adapter import SqliteStorageAdapter
 from universalcode.adapters.terminal.conpty_adapter import ConPTYAdapter
 from universalcode.application.bridge_to_chat import BridgeToChatUseCase
@@ -28,6 +29,9 @@ from universalcode.ports.terminal_port import TerminalPort
 
 TerminalFactory = Callable[[], TerminalPort]
 StorageFactory = Callable[[Config], StoragePort]
+LLMFactory = Callable[[Config, SecretsPort], LLMPort]
+FileSystemFactory = Callable[[Config], FileSystemPort]
+SecretsFactory = Callable[[], SecretsPort]
 
 
 @dataclass(frozen=True)
@@ -60,11 +64,39 @@ def _default_storage_factory(config: Config) -> StoragePort:
     return SqliteStorageAdapter(config.storage.db_path)
 
 
+def _default_secrets_factory() -> SecretsPort:
+    return KeyringAdapter()
+
+
+def _default_filesystem_factory(config: Config) -> FileSystemPort:
+    return LocalFileSystemAdapter(config.app.cwd)
+
+
+def _default_llm_factory(config: Config, secrets: SecretsPort) -> LLMPort:
+    # Production default: pick the real adapter by configured provider and wire
+    # its model from config so provider/model stay in sync. Both adapters read
+    # their API key lazily from `secrets` (KeyringAdapter) at stream time and
+    # yield an explicit `Error` stream event when the key is missing — a clearer
+    # signal than a silent stub, and it never crashes start-up (non-opaque
+    # failure). The default path with a configured provider + present key builds
+    # the real adapter and issues real requests.
+    if config.llm.provider == "deepseek":
+        deepseek = DeepSeekAdapter(secrets)
+        deepseek.MODEL = config.llm.deepseek_model
+        return deepseek
+    claude = ClaudeAdapter(secrets)
+    claude.MODEL = config.llm.anthropic_model
+    return claude
+
+
 def build_dependencies(
     confirmer: ConfirmerCallback | None = None,
     *,
     terminal_factory: TerminalFactory | None = None,
     storage_factory: StorageFactory | None = None,
+    llm_factory: LLMFactory | None = None,
+    filesystem_factory: FileSystemFactory | None = None,
+    secrets_factory: SecretsFactory | None = None,
 ) -> Dependencies:
     config = load_config()
     factory: TerminalFactory = terminal_factory or _default_terminal_factory
@@ -72,10 +104,12 @@ def build_dependencies(
     ps_term: TerminalPort = factory()
     terminals: dict[str, TerminalPort] = {"cmd": cmd_term, "powershell": ps_term}
 
-    llm: LLMPort = StubLLMPort()
     storage: StoragePort = (storage_factory or _default_storage_factory)(config)
-    filesystem: FileSystemPort = StubFileSystemPort()
-    secrets: SecretsPort = StubSecretsPort()
+    secrets: SecretsPort = (secrets_factory or _default_secrets_factory)()
+    llm: LLMPort = (llm_factory or _default_llm_factory)(config, secrets)
+    filesystem: FileSystemPort = (
+        filesystem_factory or _default_filesystem_factory
+    )(config)
 
     send_message = SendMessageUseCase(llm, storage)
     execute_ai_command = ExecuteAICommandUseCase(

@@ -15,6 +15,7 @@ from universalcode.domain.chat import (
     StreamEvent,
     TextDelta,
 )
+from universalcode.domain.tool import ToolCall
 from universalcode.ports.secrets_port import SecretsPort
 
 
@@ -145,7 +146,7 @@ async def test_reasoning_content_roundtrip_in_next_turn() -> None:
     # second turn – new user message
     user2 = Message(id="u2", role=Role.USER, content="show summary")
     # assistant_first is still last assistant, with reasoning metadata
-    messages2 = messages + [user2]  # [u1, assist-1, u2]
+    messages2 = [*messages, user2]  # [u1, assist-1, u2]
     events2: list[StreamEvent] = []
     async for event in adapter.stream(messages2, thinking=True):
         events2.append(event)
@@ -196,3 +197,177 @@ async def test_http_error_yields_error() -> None:
     assert len(events) >= 1
     assert isinstance(events[-1], Error)
     assert "HTTP error" in events[-1].message
+
+
+# ---------------------------------------------------------------------------
+# Wire-format round-trip tests (the real tool-use wire the stub tests skip).
+# These assert the EXACT JSON body the adapter POSTs to DeepSeek (OpenAI format).
+# The outbound body is captured inside the MockTransport handler via
+# json.loads(request.content). Modeled on test_reasoning_content_roundtrip_in_next_turn.
+
+# Minimal SSE: lets stream() complete cleanly once the request body is captured.
+_MINIMAL_SSE: bytes = b"data: [DONE]\n\n"
+
+
+@pytest.mark.asyncio
+async def test_assistant_tool_calls_serialized_openai_format() -> None:
+    """An ASSISTANT Message with tool_calls is sent as the OpenAI tool_calls array."""
+    # Arrange
+    captured: list[bytes] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.content)
+        return httpx.Response(200, content=_MINIMAL_SSE, headers={"Content-Type": "text/event-stream"})
+
+    transport = httpx.MockTransport(_handler)
+    client = httpx.AsyncClient(transport=transport)
+    adapter = DeepSeekAdapter(_FakeSecrets(), httpx_client=client)
+
+    messages = [
+        Message(id="u1", role=Role.USER, content="read x please"),
+        Message(
+            id="a1",
+            role=Role.ASSISTANT,
+            content="texto",
+            tool_calls=(ToolCall(id="call_1", name="read_file", args={"path": "x"}),),
+        ),
+    ]
+
+    # Act
+    async for _ in adapter.stream(messages):
+        pass
+
+    # Assert
+    assert len(captured) == 1
+    body = json.loads(captured[0])
+    assistant = next(m for m in body["messages"] if m["role"] == "assistant")
+    assert assistant["content"] == "texto"
+    assert len(assistant["tool_calls"]) == 1
+    tc = assistant["tool_calls"][0]
+    assert tc["id"] == "call_1"
+    assert tc["type"] == "function"
+    assert tc["function"]["name"] == "read_file"
+    # `arguments` must be a JSON *string*, NOT a dict (OpenAI wire contract):
+    # parse it back and compare the payload, and assert the raw type is str.
+    assert isinstance(tc["function"]["arguments"], str)
+    assert json.loads(tc["function"]["arguments"]) == {"path": "x"}
+
+
+@pytest.mark.asyncio
+async def test_assistant_tool_calls_only_has_null_content() -> None:
+    """An ASSISTANT with tool_calls but no text sends content:null, not empty string."""
+    # Arrange
+    captured: list[bytes] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.content)
+        return httpx.Response(200, content=_MINIMAL_SSE, headers={"Content-Type": "text/event-stream"})
+
+    transport = httpx.MockTransport(_handler)
+    client = httpx.AsyncClient(transport=transport)
+    adapter = DeepSeekAdapter(_FakeSecrets(), httpx_client=client)
+
+    messages = [
+        Message(id="u1", role=Role.USER, content="read x"),
+        Message(
+            id="a1",
+            role=Role.ASSISTANT,
+            content="",
+            tool_calls=(ToolCall(id="call_1", name="read_file", args={"path": "x"}),),
+        ),
+    ]
+
+    # Act
+    async for _ in adapter.stream(messages):
+        pass
+
+    # Assert
+    assert len(captured) == 1
+    body = json.loads(captured[0])
+    assistant = next(m for m in body["messages"] if m["role"] == "assistant")
+    # OpenAI-compat: solo-tool assistant carries content:null (JSON null → Python None).
+    assert assistant["content"] is None
+    assert assistant["tool_calls"][0]["id"] == "call_1"
+
+
+@pytest.mark.asyncio
+async def test_tool_result_carries_tool_call_id() -> None:
+    """A TOOL Message becomes role:tool with the matching tool_call_id (missing it → 400)."""
+    # Arrange
+    captured: list[bytes] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.content)
+        return httpx.Response(200, content=_MINIMAL_SSE, headers={"Content-Type": "text/event-stream"})
+
+    transport = httpx.MockTransport(_handler)
+    client = httpx.AsyncClient(transport=transport)
+    adapter = DeepSeekAdapter(_FakeSecrets(), httpx_client=client)
+
+    messages = [
+        Message(id="u1", role=Role.USER, content="read x"),
+        Message(
+            id="a1",
+            role=Role.ASSISTANT,
+            content="",
+            tool_calls=(ToolCall(id="call_1", name="read_file", args={"path": "x"}),),
+        ),
+        Message(id="t1", role=Role.TOOL, content="file contents", tool_call_id="call_1"),
+    ]
+
+    # Act
+    async for _ in adapter.stream(messages):
+        pass
+
+    # Assert
+    assert len(captured) == 1
+    body = json.loads(captured[0])
+    tool_msgs = [m for m in body["messages"] if m["role"] == "tool"]
+    assert len(tool_msgs) == 1
+    # tool_call_id was the missing field that caused the 400 "must respond to
+    # preceding tool_calls" — assert it is present and matches.
+    assert tool_msgs[0]["tool_call_id"] == "call_1"
+    assert tool_msgs[0]["content"] == "file contents"
+
+
+@pytest.mark.asyncio
+async def test_tool_use_roundtrip_pairs_assistant_and_tool_ids() -> None:
+    """Round-trip: the assistant tool_calls[].id pairs the following tool message's tool_call_id."""
+    # Arrange
+    captured: list[bytes] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.content)
+        return httpx.Response(200, content=_MINIMAL_SSE, headers={"Content-Type": "text/event-stream"})
+
+    transport = httpx.MockTransport(_handler)
+    client = httpx.AsyncClient(transport=transport)
+    adapter = DeepSeekAdapter(_FakeSecrets(), httpx_client=client)
+
+    # A full multi-turn conversation as the app loop would rebuild it in-memory:
+    # user → assistant(tool_calls) → tool(result) → user(next).
+    messages = [
+        Message(id="u1", role=Role.USER, content="read x please"),
+        Message(
+            id="a1",
+            role=Role.ASSISTANT,
+            content="",
+            tool_calls=(ToolCall(id="call_abc", name="read_file", args={"path": "x"}),),
+        ),
+        Message(id="t1", role=Role.TOOL, content="file contents", tool_call_id="call_abc"),
+        Message(id="u2", role=Role.USER, content="thanks, summarize it"),
+    ]
+
+    # Act
+    async for _ in adapter.stream(messages):
+        pass
+
+    # Assert
+    assert len(captured) == 1
+    wire = json.loads(captured[0])["messages"]
+    assistant = next(m for m in wire if m["role"] == "assistant")
+    tool_msg = next(m for m in wire if m["role"] == "tool")
+    # The id emitted by the assistant must be exactly the id the tool result answers.
+    assert assistant["tool_calls"][0]["id"] == tool_msg["tool_call_id"] == "call_abc"
+    # And the assistant carrying tool_calls must precede its tool result on the wire.
+    assert wire.index(assistant) < wire.index(tool_msg)
